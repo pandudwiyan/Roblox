@@ -1,13 +1,12 @@
--- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 27
--- Fix: Object Mark Persistence + Add Line Feature + ADD FREEZE FEATURE
+-- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 27 (Universal)
+-- Fix: Object Mark Persistence + Add Line Feature + FREEZE
+-- Removed game-specific remotes (ItemRequest / Bunshin / Coil)
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local itemRequest = ReplicatedStorage:WaitForChild("ItemRequest")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -1325,11 +1324,7 @@ local function openHelp()
 		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini dengan nama label.",
 		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan. Spasi setelah titik dua boleh.",
 		"",
-		"<b>EQUIP ITEM</b>",
-		"<b>e:bunshin</b> atau <b>e:bunsin</b>  — menambahkan Tool ke hotbar. Saat di-equip, clone umpan NPC muncul selama 5 menit. Kamu bisa pindah ke Coil dan clone tetap aktif.",
-		"<b>e:coil</b>  — menambahkan Speed Coil ke hotbar. Equip mulai di 1,5× kecepatan normal saat equip; tiap tap/klik menambah 0,5× kecepatan dasar tanpa batas. Unequip mengembalikan kecepatan dasar; equip lagi mulai di gigi 1.",
-		"",
-		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base | e: bunshin | e: coil.</font>"
+		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base.</font>"
 	}, "\n")
 	helpPanel.Visible = true
 end
@@ -1372,15 +1367,7 @@ local function runCommand(rawText)
 		return
 	end
 
-	if lowerText == "e:bunshin" or lowerText == "e:bunsin" then
-		itemRequest:FireServer("Bunshin")
-		showRainbowNotification("Tool Bunshin diminta!")
-		cmdBox.Text = ""
-	elseif lowerText == "e:coil" then
-		itemRequest:FireServer("SpeedCoil")
-		showRainbowNotification("Speed Coil diminta!")
-		cmdBox.Text = ""
-	elseif text ~= "" then
+	if text ~= "" then
 		showRainbowNotification("Command tidak dikenal. Ketik :help")
 		cmdBox.Text = ""
 	end
