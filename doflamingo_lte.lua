@@ -1,6 +1,6 @@
--- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 27 (Universal)
--- Fix: Object Mark Persistence + Add Line Feature + FREEZE
--- Universal e:coil + e:bunshin (local tools, all games)
+-- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 28
+-- Fix: Object Mark Persistence + Add Line Feature + FREEZE FEATURE
+-- Update: e: commands fully Local-Side + i:scan Mesh/FBX Scanner
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -21,7 +21,7 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local panel = Instance.new("Frame")
-panel.Size = UDim2.new(0, 280, 0, 95) -- Diperlebar sedikit untuk muat tombol baru
+panel.Size = UDim2.new(0, 280, 0, 95)
 panel.Position = UDim2.new(0.05, 0, 0.7, 0)
 panel.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 panel.BackgroundTransparency = 0.3
@@ -31,7 +31,7 @@ panel.Parent = gui
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -120, 0, 20) -- Adjust size title
+title.Size = UDim2.new(1, -120, 0, 20)
 title.Position = UDim2.new(0, 10, 0, 5)
 title.BackgroundTransparency = 1
 title.Text = "SKIZOO"
@@ -80,11 +80,11 @@ evilBtn.Text = "EVIL"
 evilBtn.Parent = panel
 Instance.new("UICorner", evilBtn).CornerRadius = UDim.new(0, 4)
 
--- [NEW] Tombol Freeze
+-- Tombol Freeze
 local freezeBtn = Instance.new("TextButton")
 freezeBtn.Name = "FreezeBtn"
 freezeBtn.Size = UDim2.new(0, 75, 0, 20)
-freezeBtn.Position = UDim2.new(1, -185, 0, 5) -- Posisi di sebelah kiri Evil
+freezeBtn.Position = UDim2.new(1, -185, 0, 5)
 freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 freezeBtn.TextColor3 = Color3.new(1, 1, 1)
 freezeBtn.Font = Enum.Font.GothamBold
@@ -137,7 +137,7 @@ local searchLoopConnection = nil
 
 local savedLabels = {}
 
--- [NEW] Freeze Variables
+-- Freeze Variables
 local isFreezeActive = false
 local freezeStates = {}
 
@@ -269,7 +269,7 @@ cmdBox.Size = UDim2.new(1, -10, 0, 25)
 cmdBox.Position = UDim2.new(0, 5, 0, 30)
 cmdBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 cmdBox.TextColor3 = Color3.new(1, 1, 1)
-cmdBox.PlaceholderText = "command here (e.g w:cp)"
+cmdBox.PlaceholderText = "command here (e.g w:cp / i:scan)"
 cmdBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
 cmdBox.Font = Enum.Font.Gotham
 cmdBox.TextSize = 14
@@ -307,8 +307,8 @@ Instance.new("UICorner", helpBtn).CornerRadius = UDim.new(0, 6)
 
 local helpPanel = Instance.new("Frame")
 helpPanel.Name = "HelpPanel"
-helpPanel.Size = UDim2.new(0, 430, 0, 300)
-helpPanel.Position = UDim2.new(0.5, -215, 0.5, -150)
+helpPanel.Size = UDim2.new(0, 430, 0, 320)
+helpPanel.Position = UDim2.new(0.5, -215, 0.5, -160)
 helpPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 helpPanel.BackgroundTransparency = 0.05
 helpPanel.Visible = false
@@ -472,6 +472,67 @@ srCloseBtn.MouseButton1Click:Connect(function()
 end)
 
 -------------------------------------------------
+-- MESH SCAN RESULT UI
+-------------------------------------------------
+
+local meshScanPanel = Instance.new("Frame")
+meshScanPanel.Name = "MeshScanPanel"
+meshScanPanel.Size = UDim2.new(0, 620, 0, 340)
+meshScanPanel.Position = UDim2.new(0.5, -310, 0.5, -170)
+meshScanPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+meshScanPanel.BackgroundTransparency = 0.08
+meshScanPanel.Active = true
+meshScanPanel.Visible = false
+meshScanPanel.Parent = gui
+Instance.new("UICorner", meshScanPanel).CornerRadius = UDim.new(0, 8)
+
+local msTitle = Instance.new("TextLabel")
+msTitle.Size = UDim2.new(1, -60, 0, 28)
+msTitle.Position = UDim2.new(0, 12, 0, 6)
+msTitle.BackgroundTransparency = 1
+msTitle.Text = "Mesh / FBX Scanner"
+msTitle.TextColor3 = Color3.new(1, 1, 1)
+msTitle.Font = Enum.Font.GothamBold
+msTitle.TextXAlignment = Enum.TextXAlignment.Left
+msTitle.TextSize = 15
+msTitle.Parent = meshScanPanel
+
+local msCloseBtn = Instance.new("TextButton")
+msCloseBtn.Size = UDim2.new(0, 24, 0, 24)
+msCloseBtn.Position = UDim2.new(1, -32, 0, 8)
+msCloseBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+msCloseBtn.TextColor3 = Color3.new(1, 1, 1)
+msCloseBtn.Font = Enum.Font.GothamBold
+msCloseBtn.TextSize = 14
+msCloseBtn.Text = "X"
+msCloseBtn.Parent = meshScanPanel
+Instance.new("UICorner", msCloseBtn).CornerRadius = UDim.new(0, 5)
+
+msCloseBtn.MouseButton1Click:Connect(function()
+	meshScanPanel.Visible = false
+end)
+
+local msScroll = Instance.new("ScrollingFrame")
+msScroll.Size = UDim2.new(1, -16, 1, -45)
+msScroll.Position = UDim2.new(0, 8, 0, 38)
+msScroll.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+msScroll.BackgroundTransparency = 0.3
+msScroll.BorderSizePixel = 0
+msScroll.ScrollBarThickness = 6
+msScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+msScroll.Parent = meshScanPanel
+Instance.new("UICorner", msScroll).CornerRadius = UDim.new(0, 6)
+
+local msLayout = Instance.new("UIListLayout")
+msLayout.SortOrder = Enum.SortOrder.LayoutOrder
+msLayout.Padding = UDim.new(0, 4)
+msLayout.Parent = msScroll
+
+msLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	msScroll.CanvasSize = UDim2.new(0, 0, 0, msLayout.AbsoluteContentSize.Y + 10)
+end)
+
+-------------------------------------------------
 -- PLAYER LIST GUI
 -------------------------------------------------
 
@@ -605,7 +666,7 @@ local markBtn = createMenuButton("Mark", 70, Color3.fromRGB(100, 0, 150))
 local deleteBtn = createMenuButton("Delete", 100, Color3.fromRGB(255, 0, 0))
 
 -------------------------------------------------
--- TOGGLE PIN & EVIL MODE & [NEW] FREEZE MODE
+-- TOGGLE PIN & EVIL MODE & FREEZE MODE
 -------------------------------------------------
 
 pinBtn.MouseButton1Click:Connect(function()
@@ -635,7 +696,7 @@ evilBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
--- [NEW] FREEZE BUTTON LOGIC
+-- FREEZE BUTTON LOGIC
 freezeBtn.MouseButton1Click:Connect(function()
 	if isFreezeActive then
 		-- OFF: Restore State
@@ -661,7 +722,7 @@ freezeBtn.MouseButton1Click:Connect(function()
 		end
 		freezeStates = {}
 		isFreezeActive = false
-		freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70) -- Grey
+		freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 		freezeBtn.Text = "FREEZE"
 		showRainbowNotification("Unfrozen")
 	else
@@ -719,7 +780,7 @@ freezeBtn.MouseButton1Click:Connect(function()
 		end
 
 		isFreezeActive = true
-		freezeBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255) -- Blue/Active Color
+		freezeBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
 		freezeBtn.Text = "UNFREEZE"
 		showRainbowNotification("Frozen")
 	end
@@ -732,17 +793,19 @@ end)
 minBtn.MouseButton1Click:Connect(function()
 	isMinimized = not isMinimized
 	if isMinimized then
-		panel.Size = UDim2.new(0, 280, 0, 30) -- Sesuaikan ukuran minimize
+		panel.Size = UDim2.new(0, 280, 0, 30)
 		minBtn.Text = "+"
 		for _, btn in pairs(featureButtons) do btn.Visible = false end
 		cmdBox.Visible = false
 		enterBtn.Visible = false
+		helpBtn.Visible = false
 	else
 		panel.Size = originalSize
 		minBtn.Text = "-"
 		if isEvilMode then
 			cmdBox.Visible = true
 			enterBtn.Visible = true
+			helpBtn.Visible = true
 		else
 			for _, btn in pairs(featureButtons) do btn.Visible = true end
 		end
@@ -948,6 +1011,305 @@ local function deleteObject(obj)
 end
 
 -------------------------------------------------
+-- LOCAL TOOLS (e: commands - fully client side)
+-------------------------------------------------
+
+local function createSpeedCoilTool()
+	local tool = Instance.new("Tool")
+	tool.Name = "SpeedCoil"
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(1, 1, 2)
+	handle.BrickColor = BrickColor.new("Bright blue")
+	handle.Parent = tool
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = "rbxassetid://16606212"
+	mesh.TextureId = "rbxassetid://16606214"
+	mesh.Scale = Vector3.new(0.5, 0.5, 0.5)
+	mesh.Parent = handle
+
+	local baseSpeed = 16
+	local currentMultiplier = 1.5
+	local equipped = false
+
+	tool.Equipped:Connect(function()
+		equipped = true
+		local char = player.Character
+		if char then
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = baseSpeed * currentMultiplier
+			end
+		end
+		showRainbowNotification("Speed Coil: x" .. string.format("%.1f", currentMultiplier))
+	end)
+
+	tool.Unequipped:Connect(function()
+		equipped = false
+		currentMultiplier = 1.5
+		local char = player.Character
+		if char then
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = baseSpeed
+			end
+		end
+	end)
+
+	tool.Activated:Connect(function()
+		if not equipped then return end
+		currentMultiplier = currentMultiplier + 0.5
+		local char = player.Character
+		if char then
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = baseSpeed * currentMultiplier
+			end
+		end
+		showRainbowNotification("Speed Coil: x" .. string.format("%.1f", currentMultiplier))
+	end)
+
+	return tool
+end
+
+local function createBunshinTool()
+	local tool = Instance.new("Tool")
+	tool.Name = "Bunshin"
+	tool.RequiresHandle = false
+	tool.CanBeDropped = false
+
+	local activeClone = nil
+
+	tool.Equipped:Connect(function()
+		local char = player.Character
+		if not char then return end
+
+		if activeClone then
+			activeClone:Destroy()
+			activeClone = nil
+		end
+
+		char.Archivable = true
+		local clone = char:Clone()
+		char.Archivable = false
+
+		for _, v in ipairs(clone:GetDescendants()) do
+			if v:IsA("LocalScript") or v:IsA("Script") or v:IsA("ModuleScript") then
+				v:Destroy()
+			end
+		end
+
+		local hum = clone:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			hum.Health = hum.MaxHealth
+			hum.WalkSpeed = 0
+			hum.JumpPower = 0
+			hum.PlatformStand = true
+		end
+
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and clone.PrimaryPart then
+			clone:PivotTo(hrp.CFrame)
+		elseif hrp then
+			local root = clone:FindFirstChild("HumanoidRootPart") or clone:FindFirstChildWhichIsA("BasePart")
+			if root then
+				root.CFrame = hrp.CFrame
+			end
+		end
+
+		clone.Parent = workspace
+		activeClone = clone
+
+		showRainbowNotification("Bunshin aktif (5 menit)")
+
+		task.delay(300, function()
+			if activeClone and activeClone.Parent then
+				activeClone:Destroy()
+				activeClone = nil
+				showRainbowNotification("Bunshin expired")
+			end
+		end)
+	end)
+
+	tool.Unequipped:Connect(function()
+		-- Clone tetap hidup meski tool di-unequip
+	end)
+
+	return tool
+end
+
+local function giveLocalTool(toolName)
+	local backpack = player:FindFirstChild("Backpack")
+	if not backpack then return end
+
+	if backpack:FindFirstChild(toolName) or (player.Character and player.Character:FindFirstChild(toolName)) then
+		showRainbowNotification(toolName .. " sudah ada di hotbar")
+		return
+	end
+
+	local tool
+	if toolName == "SpeedCoil" then
+		tool = createSpeedCoilTool()
+	elseif toolName == "Bunshin" then
+		tool = createBunshinTool()
+	else
+		return
+	end
+
+	tool.Parent = backpack
+	showRainbowNotification(toolName .. " ditambahkan ke hotbar")
+end
+
+-------------------------------------------------
+-- MESH / FBX SCANNER (i:scan)
+-------------------------------------------------
+
+local function clearMeshScanRows()
+	for _, child in pairs(msScroll:GetChildren()) do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+end
+
+local function performMeshScan()
+	clearMeshScanRows()
+	
+	local found = {}
+	local seen = {}
+
+	local function cleanAssetId(id)
+		if not id or id == "" then return nil end
+		local clean = tostring(id)
+			:gsub("rbxassetid://", "")
+			:gsub("http://www.roblox.com/asset/%?id=", "")
+			:gsub("https://www.roblox.com/asset/%?id=", "")
+			:gsub("rbxhttp://", "")
+		if clean == "0" or clean == "" then return nil end
+		return clean
+	end
+
+	local function addMesh(obj, meshId, textureId)
+		local cleanMesh = cleanAssetId(meshId)
+		if not cleanMesh then return end
+		if seen[cleanMesh] then return end
+		seen[cleanMesh] = true
+
+		local cleanTex = cleanAssetId(textureId)
+
+		table.insert(found, {
+			Object = obj,
+			Name = obj.Name,
+			MeshId = "rbxassetid://" .. cleanMesh,
+			TextureId = cleanTex and ("rbxassetid://" .. cleanTex) or nil,
+			Class = obj.ClassName
+		})
+	end
+
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("MeshPart") then
+			addMesh(obj, obj.MeshId, obj.TextureID)
+		elseif obj:IsA("SpecialMesh") or obj:IsA("FileMesh") then
+			addMesh(obj, obj.MeshId, obj.TextureId)
+		end
+	end
+
+	table.sort(found, function(a, b)
+		return a.Name:lower() < b.Name:lower()
+	end)
+
+	msTitle.Text = "Mesh / FBX Scanner  —  " .. #found .. " found"
+	meshScanPanel.Visible = true
+
+	if #found == 0 then
+		showRainbowNotification("Tidak ada mesh ditemukan")
+		return
+	end
+
+	for i, data in ipairs(found) do
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -8, 0, 52)
+		row.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		row.BackgroundTransparency = 0.3
+		row.LayoutOrder = i
+		row.Parent = msScroll
+		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Size = UDim2.new(0.55, 0, 0, 20)
+		nameLabel.Position = UDim2.new(0, 10, 0, 4)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Text = data.Name .. "  [" .. data.Class .. "]"
+		nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		nameLabel.Font = Enum.Font.GothamBold
+		nameLabel.TextSize = 13
+		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLabel.Parent = row
+
+		local meshLabel = Instance.new("TextLabel")
+		meshLabel.Size = UDim2.new(0.7, 0, 0, 18)
+		meshLabel.Position = UDim2.new(0, 10, 0, 26)
+		meshLabel.BackgroundTransparency = 1
+		meshLabel.Text = data.MeshId
+		meshLabel.TextColor3 = Color3.fromRGB(120, 200, 255)
+		meshLabel.Font = Enum.Font.Gotham
+		meshLabel.TextSize = 12
+		meshLabel.TextXAlignment = Enum.TextXAlignment.Left
+		meshLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		meshLabel.Parent = row
+
+		local copyBtn = Instance.new("TextButton")
+		copyBtn.Size = UDim2.new(0, 70, 0, 24)
+		copyBtn.Position = UDim2.new(1, -160, 0.5, -12)
+		copyBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 220)
+		copyBtn.Text = "Copy Mesh"
+		copyBtn.TextColor3 = Color3.new(1, 1, 1)
+		copyBtn.Font = Enum.Font.GothamBold
+		copyBtn.TextSize = 11
+		copyBtn.Parent = row
+		Instance.new("UICorner", copyBtn).CornerRadius = UDim.new(0, 5)
+
+		copyBtn.MouseButton1Click:Connect(function()
+			if setclipboard then
+				setclipboard(data.MeshId)
+				showRainbowNotification("MeshId dicopy!")
+			else
+				showRainbowNotification(data.MeshId)
+			end
+		end)
+
+		if data.TextureId then
+			local copyTexBtn = Instance.new("TextButton")
+			copyTexBtn.Size = UDim2.new(0, 70, 0, 24)
+			copyTexBtn.Position = UDim2.new(1, -85, 0.5, -12)
+			copyTexBtn.BackgroundColor3 = Color3.fromRGB(180, 100, 0)
+			copyTexBtn.Text = "Copy Tex"
+			copyTexBtn.TextColor3 = Color3.new(1, 1, 1)
+			copyTexBtn.Font = Enum.Font.GothamBold
+			copyTexBtn.TextSize = 11
+			copyTexBtn.Parent = row
+			Instance.new("UICorner", copyTexBtn).CornerRadius = UDim.new(0, 5)
+
+			copyTexBtn.MouseButton1Click:Connect(function()
+				if setclipboard then
+					setclipboard(data.TextureId)
+					showRainbowNotification("TextureId dicopy!")
+				else
+					showRainbowNotification(data.TextureId)
+				end
+			end)
+		end
+	end
+end
+
+-------------------------------------------------
 -- COMMAND LOGIC
 -------------------------------------------------
 
@@ -1079,11 +1441,11 @@ local function showLabelList()
 		end)
 
 		createSrBtn("Spec", Color3.fromRGB(60, 60, 60), function()
-			spectateObject(data, btn) -- Note: 'btn' here refers to context, passing generic button ref
+			spectateObject(data, nil)
 		end)
 
 		createSrBtn("Line", Color3.fromRGB(100, 100, 100), function()
-			toggleLine(data, btn)
+			toggleLine(data, nil)
 		end)
 
 		createSrBtn("Del", Color3.fromRGB(200, 50, 50), function()
@@ -1251,16 +1613,16 @@ local function performSearch(searchName)
 		end)
 
 		createSrBtn("Spec", Color3.fromRGB(60, 60, 60), function()
-			spectateObject(data.Object, btn)
+			spectateObject(data.Object, nil)
 		end)
 
 		local isBrought = broughtObjects[data.Object] ~= nil
 		createSrBtn(isBrought and "Unbring" or "Bring", isBrought and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(255, 180, 0), function()
-			toggleBring(data.Object, btn)
+			toggleBring(data.Object, nil)
 		end)
 
 		createSrBtn("Line", Color3.fromRGB(100, 100, 100), function()
-			toggleLine(data.Object, btn)
+			toggleLine(data.Object, nil)
 		end)
 
 		createSrBtn("Del", Color3.fromRGB(200, 50, 50), function()
@@ -1309,204 +1671,6 @@ local function performSearch(searchName)
 	end
 end
 
-
--------------------------------------------------
--- UNIVERSAL TOOLS (e:coil / e:bunshin) - works all games
--------------------------------------------------
-
-local function getBackpack()
-	return player:FindFirstChildOfClass("Backpack")
-end
-
-local function clearOldTool(name)
-	local bp = getBackpack()
-	if bp then
-		local old = bp:FindFirstChild(name)
-		if old then old:Destroy() end
-	end
-	local char = player.Character
-	if char then
-		local equipped = char:FindFirstChild(name)
-		if equipped then equipped:Destroy() end
-	end
-end
-
-local function giveSpeedCoil()
-	clearOldTool("SpeedCoil")
-
-	local tool = Instance.new("Tool")
-	tool.Name = "SpeedCoil"
-	tool.RequiresHandle = true
-	tool.CanBeDropped = false
-	tool.ToolTip = "Speed Coil | Click = +0.5x speed"
-
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(1, 1, 2)
-	handle.Color = Color3.fromRGB(0, 170, 255)
-	handle.Material = Enum.Material.Neon
-	handle.Parent = tool
-
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Cylinder
-	mesh.Scale = Vector3.new(0.6, 0.6, 1.2)
-	mesh.Parent = handle
-
-	local baseSpeed = 16
-	local gear = 0 -- 0 = not counting until equip
-
-	local function getHumanoid()
-		local char = player.Character
-		return char and char:FindFirstChildOfClass("Humanoid")
-	end
-
-	tool.Equipped:Connect(function()
-		local hum = getHumanoid()
-		if not hum then return end
-		baseSpeed = hum.WalkSpeed > 0 and hum.WalkSpeed or 16
-		gear = 1
-		hum.WalkSpeed = baseSpeed * 1.5
-		showRainbowNotification("Speed Coil ON | 1.5x")
-	end)
-
-	tool.Unequipped:Connect(function()
-		local hum = getHumanoid()
-		if hum then
-			hum.WalkSpeed = baseSpeed
-		end
-		gear = 0
-		showRainbowNotification("Speed Coil OFF")
-	end)
-
-	tool.Activated:Connect(function()
-		if gear < 1 then return end
-		local hum = getHumanoid()
-		if not hum then return end
-		gear = gear + 1
-		local mult = 1.5 + (gear - 1) * 0.5
-		hum.WalkSpeed = baseSpeed * mult
-		showRainbowNotification(string.format("Speed x%.1f (gear %d)", mult, gear))
-	end)
-
-	local bp = getBackpack()
-	if bp then
-		tool.Parent = bp
-		showRainbowNotification("Speed Coil diberikan!")
-	else
-		showRainbowNotification("Backpack tidak ditemukan")
-	end
-end
-
-local activeBunshinClone = nil
-local bunshinExpireThread = nil
-
-local function destroyBunshinClone()
-	if activeBunshinClone then
-		pcall(function() activeBunshinClone:Destroy() end)
-		activeBunshinClone = nil
-	end
-	if bunshinExpireThread then
-		task.cancel(bunshinExpireThread)
-		bunshinExpireThread = nil
-	end
-end
-
-local function spawnBunshinClone()
-	destroyBunshinClone()
-
-	local char = player.Character
-	if not char then
-		showRainbowNotification("Character belum ada")
-		return
-	end
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
-
-	-- Clone local character as bait (client-side only)
-	local ok, clone = pcall(function()
-		char.Archivable = true
-		local c = char:Clone()
-		char.Archivable = false
-		return c
-	end)
-	if not ok or not clone then
-		showRainbowNotification("Gagal clone character")
-		return
-	end
-
-	-- Strip scripts / tools from clone so it doesn't run local logic
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("LocalScript") or d:IsA("Script") or d:IsA("Tool") then
-			d:Destroy()
-		end
-	end
-	local hum = clone:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		hum.WalkSpeed = 0
-		hum.JumpPower = 0
-		hum.JumpHeight = 0
-		pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
-	end
-
-	-- Anchor root so it stays as bait
-	local cloneHRP = clone:FindFirstChild("HumanoidRootPart")
-	if cloneHRP then
-		cloneHRP.Anchored = true
-		cloneHRP.CFrame = hrp.CFrame * CFrame.new(0, 0, -4)
-	end
-
-	clone.Name = player.Name .. "_Bunshin"
-	clone.Parent = Workspace
-	activeBunshinClone = clone
-
-	showRainbowNotification("Bunshin aktif 5 menit")
-
-	bunshinExpireThread = task.delay(300, function()
-		destroyBunshinClone()
-		showRainbowNotification("Bunshin habis")
-	end)
-end
-
-local function giveBunshinTool()
-	clearOldTool("Bunshin")
-
-	local tool = Instance.new("Tool")
-	tool.Name = "Bunshin"
-	tool.RequiresHandle = true
-	tool.CanBeDropped = false
-	tool.ToolTip = "Bunshin | Equip = spawn clone 5 menit"
-
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(1, 1, 1)
-	handle.Color = Color3.fromRGB(180, 50, 255)
-	handle.Material = Enum.Material.Neon
-	handle.Parent = tool
-
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Scale = Vector3.new(0.8, 0.8, 0.8)
-	mesh.Parent = handle
-
-	tool.Equipped:Connect(function()
-		spawnBunshinClone()
-	end)
-
-	-- Unequip does NOT destroy clone (sesuai deskripsi asli: bisa pindah ke Coil, clone tetap aktif)
-	tool.Unequipped:Connect(function()
-		-- keep clone alive
-	end)
-
-	local bp = getBackpack()
-	if bp then
-		tool.Parent = bp
-		showRainbowNotification("Tool Bunshin diberikan!")
-	else
-		showRainbowNotification("Backpack tidak ditemukan")
-	end
-end
-
 local function openHelp()
 	helpText.RichText = true
 	helpText.Text = table.concat({
@@ -1520,13 +1684,16 @@ local function openHelp()
 		"",
 		"<b>LABEL POSISI</b>",
 		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini dengan nama label.",
-		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan. Spasi setelah titik dua boleh.",
+		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan.",
 		"",
-		"<b>EQUIP ITEM (Universal)</b>",
-		"<b>e:bunshin</b> atau <b>e:bunsin</b>  — kasih Tool Bunshin. Equip = spawn clone umpan di depanmu selama 5 menit. Unequip / ganti tool lain clone tetap hidup.",
-		"<b>e:coil</b>  — kasih Speed Coil. Equip = 1.5x speed. Tiap klik/tap +0.5x. Unequip reset ke speed normal.",
+		"<b>EQUIP ITEM (LOCAL)</b>",
+		"<b>e:bunshin</b> / <b>e:bunsin</b>  — menambah Tool Bunshin ke hotbar (local). Saat equip muncul clone umpan selama 5 menit.",
+		"<b>e:coil</b>  — menambah Speed Coil ke hotbar (local). Equip = 1.5×, tiap klik +0.5×.",
 		"",
-		"<font color='#AEB8C4'>Spasi setelah titik dua boleh. Contoh: w: tree | label: base | e: bunshin | e: coil.</font>"
+		"<b>MESH / FBX SCANNER</b>",
+		"<b>i:scan</b>  — scan seluruh room, menampilkan semua MeshId (rbxassetid) yang bisa dicopy.",
+		"",
+		"<font color='#AEB8C4'>Semua perintah e: dan i: berjalan sepenuhnya Local Side (tidak ke server).</font>"
 	}, "\n")
 	helpPanel.Visible = true
 end
@@ -1569,14 +1736,20 @@ local function runCommand(rawText)
 		return
 	end
 
+	-- e: commands (LOCAL)
 	if lowerText == "e:bunshin" or lowerText == "e:bunsin" then
-		giveBunshinTool()
+		giveLocalTool("Bunshin")
+		cmdBox.Text = ""
+		return
+	elseif lowerText == "e:coil" then
+		giveLocalTool("SpeedCoil")
 		cmdBox.Text = ""
 		return
 	end
 
-	if lowerText == "e:coil" then
-		giveSpeedCoil()
+	-- i:scan (LOCAL Mesh Scanner)
+	if lowerText == "i:scan" then
+		performMeshScan()
 		cmdBox.Text = ""
 		return
 	end
@@ -1604,6 +1777,8 @@ end)
 makeDraggable(panel)
 makeDraggable(playerListPanel)
 makeDraggable(searchResultPanel)
+makeDraggable(meshScanPanel)
+makeDraggable(helpPanel)
 
 -------------------------------------------------
 -- BUTTON TOGGLE
@@ -2096,7 +2271,7 @@ tpMarkBtn.MouseButton1Click:Connect(function()
 end)
 
 -------------------------------------------------
--- PLAYER LIST SYSTEM (UPDATE: TAMBAHKAN LINE)
+-- PLAYER LIST SYSTEM
 -------------------------------------------------
 
 local isPlayerListMinimized = false
