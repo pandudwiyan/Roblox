@@ -1,6 +1,6 @@
 -- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 27 (Universal)
 -- Fix: Object Mark Persistence + Add Line Feature + FREEZE
--- Removed game-specific remotes (ItemRequest / Bunshin / Coil)
+-- Universal e:coil + e:bunshin (local tools, all games)
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -1309,6 +1309,204 @@ local function performSearch(searchName)
 	end
 end
 
+
+-------------------------------------------------
+-- UNIVERSAL TOOLS (e:coil / e:bunshin) - works all games
+-------------------------------------------------
+
+local function getBackpack()
+	return player:FindFirstChildOfClass("Backpack")
+end
+
+local function clearOldTool(name)
+	local bp = getBackpack()
+	if bp then
+		local old = bp:FindFirstChild(name)
+		if old then old:Destroy() end
+	end
+	local char = player.Character
+	if char then
+		local equipped = char:FindFirstChild(name)
+		if equipped then equipped:Destroy() end
+	end
+end
+
+local function giveSpeedCoil()
+	clearOldTool("SpeedCoil")
+
+	local tool = Instance.new("Tool")
+	tool.Name = "SpeedCoil"
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+	tool.ToolTip = "Speed Coil | Click = +0.5x speed"
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(1, 1, 2)
+	handle.Color = Color3.fromRGB(0, 170, 255)
+	handle.Material = Enum.Material.Neon
+	handle.Parent = tool
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Cylinder
+	mesh.Scale = Vector3.new(0.6, 0.6, 1.2)
+	mesh.Parent = handle
+
+	local baseSpeed = 16
+	local gear = 0 -- 0 = not counting until equip
+
+	local function getHumanoid()
+		local char = player.Character
+		return char and char:FindFirstChildOfClass("Humanoid")
+	end
+
+	tool.Equipped:Connect(function()
+		local hum = getHumanoid()
+		if not hum then return end
+		baseSpeed = hum.WalkSpeed > 0 and hum.WalkSpeed or 16
+		gear = 1
+		hum.WalkSpeed = baseSpeed * 1.5
+		showRainbowNotification("Speed Coil ON | 1.5x")
+	end)
+
+	tool.Unequipped:Connect(function()
+		local hum = getHumanoid()
+		if hum then
+			hum.WalkSpeed = baseSpeed
+		end
+		gear = 0
+		showRainbowNotification("Speed Coil OFF")
+	end)
+
+	tool.Activated:Connect(function()
+		if gear < 1 then return end
+		local hum = getHumanoid()
+		if not hum then return end
+		gear = gear + 1
+		local mult = 1.5 + (gear - 1) * 0.5
+		hum.WalkSpeed = baseSpeed * mult
+		showRainbowNotification(string.format("Speed x%.1f (gear %d)", mult, gear))
+	end)
+
+	local bp = getBackpack()
+	if bp then
+		tool.Parent = bp
+		showRainbowNotification("Speed Coil diberikan!")
+	else
+		showRainbowNotification("Backpack tidak ditemukan")
+	end
+end
+
+local activeBunshinClone = nil
+local bunshinExpireThread = nil
+
+local function destroyBunshinClone()
+	if activeBunshinClone then
+		pcall(function() activeBunshinClone:Destroy() end)
+		activeBunshinClone = nil
+	end
+	if bunshinExpireThread then
+		task.cancel(bunshinExpireThread)
+		bunshinExpireThread = nil
+	end
+end
+
+local function spawnBunshinClone()
+	destroyBunshinClone()
+
+	local char = player.Character
+	if not char then
+		showRainbowNotification("Character belum ada")
+		return
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	-- Clone local character as bait (client-side only)
+	local ok, clone = pcall(function()
+		char.Archivable = true
+		local c = char:Clone()
+		char.Archivable = false
+		return c
+	end)
+	if not ok or not clone then
+		showRainbowNotification("Gagal clone character")
+		return
+	end
+
+	-- Strip scripts / tools from clone so it doesn't run local logic
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("LocalScript") or d:IsA("Script") or d:IsA("Tool") then
+			d:Destroy()
+		end
+	end
+	local hum = clone:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.WalkSpeed = 0
+		hum.JumpPower = 0
+		hum.JumpHeight = 0
+		pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
+	end
+
+	-- Anchor root so it stays as bait
+	local cloneHRP = clone:FindFirstChild("HumanoidRootPart")
+	if cloneHRP then
+		cloneHRP.Anchored = true
+		cloneHRP.CFrame = hrp.CFrame * CFrame.new(0, 0, -4)
+	end
+
+	clone.Name = player.Name .. "_Bunshin"
+	clone.Parent = Workspace
+	activeBunshinClone = clone
+
+	showRainbowNotification("Bunshin aktif 5 menit")
+
+	bunshinExpireThread = task.delay(300, function()
+		destroyBunshinClone()
+		showRainbowNotification("Bunshin habis")
+	end)
+end
+
+local function giveBunshinTool()
+	clearOldTool("Bunshin")
+
+	local tool = Instance.new("Tool")
+	tool.Name = "Bunshin"
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+	tool.ToolTip = "Bunshin | Equip = spawn clone 5 menit"
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(1, 1, 1)
+	handle.Color = Color3.fromRGB(180, 50, 255)
+	handle.Material = Enum.Material.Neon
+	handle.Parent = tool
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(0.8, 0.8, 0.8)
+	mesh.Parent = handle
+
+	tool.Equipped:Connect(function()
+		spawnBunshinClone()
+	end)
+
+	-- Unequip does NOT destroy clone (sesuai deskripsi asli: bisa pindah ke Coil, clone tetap aktif)
+	tool.Unequipped:Connect(function()
+		-- keep clone alive
+	end)
+
+	local bp = getBackpack()
+	if bp then
+		tool.Parent = bp
+		showRainbowNotification("Tool Bunshin diberikan!")
+	else
+		showRainbowNotification("Backpack tidak ditemukan")
+	end
+end
+
 local function openHelp()
 	helpText.RichText = true
 	helpText.Text = table.concat({
@@ -1324,7 +1522,11 @@ local function openHelp()
 		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini dengan nama label.",
 		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan. Spasi setelah titik dua boleh.",
 		"",
-		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base.</font>"
+		"<b>EQUIP ITEM (Universal)</b>",
+		"<b>e:bunshin</b> atau <b>e:bunsin</b>  — kasih Tool Bunshin. Equip = spawn clone umpan di depanmu selama 5 menit. Unequip / ganti tool lain clone tetap hidup.",
+		"<b>e:coil</b>  — kasih Speed Coil. Equip = 1.5x speed. Tiap klik/tap +0.5x. Unequip reset ke speed normal.",
+		"",
+		"<font color='#AEB8C4'>Spasi setelah titik dua boleh. Contoh: w: tree | label: base | e: bunshin | e: coil.</font>"
 	}, "\n")
 	helpPanel.Visible = true
 end
@@ -1363,6 +1565,18 @@ local function runCommand(rawText)
 				showRainbowNotification("Label Saved: " .. args)
 			end
 		end
+		cmdBox.Text = ""
+		return
+	end
+
+	if lowerText == "e:bunshin" or lowerText == "e:bunsin" then
+		giveBunshinTool()
+		cmdBox.Text = ""
+		return
+	end
+
+	if lowerText == "e:coil" then
+		giveSpeedCoil()
 		cmdBox.Text = ""
 		return
 	end
