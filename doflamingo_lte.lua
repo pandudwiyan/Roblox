@@ -28,70 +28,54 @@ panel.BackgroundTransparency = 0.3
 panel.Active = true
 panel.Parent = gui
 
-Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -120, 0, 20)
-title.Position = UDim2.new(0, 10, 0, 5)
+local title = Instance.new("TextButton")
+title.Name = "SkizooToggle"
+title.Size = UDim2.new(0, 105, 0, 30)
+title.Position = UDim2.new(0, 8, 0, 0)
 title.BackgroundTransparency = 1
 title.Text = "SKIZOO"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.TextSize = 14
+title.AutoButtonColor = false
 title.Parent = panel
-
--- Tombol Minimize
-local minBtn = Instance.new("TextButton")
-minBtn.Name = "MinimizeBtn"
-minBtn.Size = UDim2.new(0, 20, 0, 20)
-minBtn.Position = UDim2.new(1, -25, 0, 5)
-minBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-minBtn.TextColor3 = Color3.new(1, 1, 1)
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 14
-minBtn.Text = "-"
-minBtn.Parent = panel
-Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 4)
 
 -- Tombol Pin
 local pinBtn = Instance.new("TextButton")
 pinBtn.Name = "PinBtn"
 pinBtn.Size = UDim2.new(0, 30, 0, 20)
-pinBtn.Position = UDim2.new(1, -60, 0, 5)
+pinBtn.Position = UDim2.new(1, -35, 0, 5)
 pinBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
 pinBtn.TextColor3 = Color3.new(1, 1, 1)
 pinBtn.Font = Enum.Font.GothamBold
 pinBtn.TextSize = 12
 pinBtn.Text = "PIN"
 pinBtn.Parent = panel
-Instance.new("UICorner", pinBtn).CornerRadius = UDim.new(0, 4)
 
 -- Tombol Evil
 local evilBtn = Instance.new("TextButton")
 evilBtn.Name = "EvilBtn"
 evilBtn.Size = UDim2.new(0, 40, 0, 20)
-evilBtn.Position = UDim2.new(1, -105, 0, 5)
+evilBtn.Position = UDim2.new(1, -80, 0, 5)
 evilBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 evilBtn.TextColor3 = Color3.new(1, 1, 1)
 evilBtn.Font = Enum.Font.GothamBold
 evilBtn.TextSize = 12
 evilBtn.Text = "EVIL"
 evilBtn.Parent = panel
-Instance.new("UICorner", evilBtn).CornerRadius = UDim.new(0, 4)
 
 -- Tombol Freeze
 local freezeBtn = Instance.new("TextButton")
 freezeBtn.Name = "FreezeBtn"
 freezeBtn.Size = UDim2.new(0, 75, 0, 20)
-freezeBtn.Position = UDim2.new(1, -185, 0, 5)
+freezeBtn.Position = UDim2.new(1, -160, 0, 5)
 freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 freezeBtn.TextColor3 = Color3.new(1, 1, 1)
 freezeBtn.Font = Enum.Font.GothamBold
 freezeBtn.TextSize = 12
 freezeBtn.Text = "FREEZE"
 freezeBtn.Parent = panel
-Instance.new("UICorner", freezeBtn).CornerRadius = UDim.new(0, 4)
 
 -------------------------------------------------
 -- VARIABLES
@@ -99,6 +83,80 @@ Instance.new("UICorner", freezeBtn).CornerRadius = UDim.new(0, 4)
 
 local isPinned = false
 local autoMarkingActive = false
+
+local function makePanelTitleDraggable(button, frame, onClick)
+	local activeInput
+	local pressPosition
+	local startPosition
+	local holdToken = 0
+	local isDragging = false
+	local suppressClick = false
+
+	button.InputBegan:Connect(function(input)
+		if isPinned then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+
+		activeInput = input
+		pressPosition = input.Position
+		startPosition = frame.Position
+		isDragging = false
+		suppressClick = false
+		holdToken += 1
+		local thisHold = holdToken
+
+		task.delay(0.35, function()
+			if activeInput == input and holdToken == thisHold and not isPinned then
+				isDragging = true
+				suppressClick = true
+				frame.ZIndex = 10
+				button.TextColor3 = Color3.fromRGB(190, 190, 190)
+			end
+		end)
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not activeInput or not isDragging then return end
+
+		local isMouseMove = activeInput.UserInputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseMovement
+		local isTouchMove = activeInput.UserInputType == Enum.UserInputType.Touch
+			and input == activeInput
+		if not isMouseMove and not isTouchMove then return end
+
+		local delta = input.Position - pressPosition
+		frame.Position = UDim2.new(
+			startPosition.X.Scale,
+			startPosition.X.Offset + delta.X,
+			startPosition.Y.Scale,
+			startPosition.Y.Offset + delta.Y
+		)
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if not activeInput then return end
+		local isMouseRelease = activeInput.UserInputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseButton1
+		local isTouchRelease = activeInput.UserInputType == Enum.UserInputType.Touch
+			and input == activeInput
+		if not isMouseRelease and not isTouchRelease then return end
+
+		holdToken += 1
+		activeInput = nil
+		isDragging = false
+		frame.ZIndex = 1
+		button.TextColor3 = Color3.new(1, 1, 1)
+	end)
+
+	button.Activated:Connect(function()
+		if suppressClick then
+			suppressClick = false
+			return
+		end
+		onClick()
+	end)
+end
 
 local selectedObject
 local selectedOriginalColor
@@ -128,7 +186,7 @@ local activeLines = {}
 local lineOriginAttachment = nil
 
 local isEvilMode = false
-local isMinimized = false
+local isPanelOpen = true
 local originalSize = panel.Size
 
 local currentSearchResults = {} 
@@ -242,8 +300,7 @@ local function createButton(text, x, y, color)
 	btn.Font = Enum.Font.Gotham
 	btn.TextSize = 13
 	btn.Parent = panel
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	return btn
+		return btn
 end
 
 -------------------------------------------------
@@ -277,7 +334,6 @@ cmdBox.Text = ""
 cmdBox.Visible = false
 cmdBox.ClearTextOnFocus = false
 cmdBox.Parent = panel
-Instance.new("UICorner", cmdBox).CornerRadius = UDim.new(0, 4)
 
 local enterBtn = Instance.new("TextButton")
 enterBtn.Name = "EnterBtn"
@@ -290,7 +346,6 @@ enterBtn.TextSize = 14
 enterBtn.Text = "Enter"
 enterBtn.Visible = false
 enterBtn.Parent = panel
-Instance.new("UICorner", enterBtn).CornerRadius = UDim.new(0, 6)
 
 local helpBtn = Instance.new("TextButton")
 helpBtn.Name = "HelpBtn"
@@ -303,7 +358,6 @@ helpBtn.TextSize = 13
 helpBtn.Text = "Help"
 helpBtn.Visible = false
 helpBtn.Parent = panel
-Instance.new("UICorner", helpBtn).CornerRadius = UDim.new(0, 6)
 
 local helpPanel = Instance.new("Frame")
 helpPanel.Name = "HelpPanel"
@@ -314,7 +368,6 @@ helpPanel.BackgroundTransparency = 0.05
 helpPanel.Visible = false
 helpPanel.Active = true
 helpPanel.Parent = gui
-Instance.new("UICorner", helpPanel).CornerRadius = UDim.new(0, 8)
 
 local helpTitle = Instance.new("TextLabel")
 helpTitle.Size = UDim2.new(1, -50, 0, 32)
@@ -336,7 +389,6 @@ helpCloseBtn.Font = Enum.Font.GothamBold
 helpCloseBtn.TextSize = 14
 helpCloseBtn.Text = "X"
 helpCloseBtn.Parent = helpPanel
-Instance.new("UICorner", helpCloseBtn).CornerRadius = UDim.new(0, 5)
 
 local helpScroll = Instance.new("ScrollingFrame")
 helpScroll.Name = "HelpScroll"
@@ -349,7 +401,6 @@ helpScroll.ScrollBarThickness = 6
 helpScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 helpScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 helpScroll.Parent = helpPanel
-Instance.new("UICorner", helpScroll).CornerRadius = UDim.new(0, 5)
 
 local helpText = Instance.new("TextLabel")
 helpText.Name = "HelpText"
@@ -379,7 +430,6 @@ searchResultPanel.BackgroundTransparency = 0.1
 searchResultPanel.Active = true
 searchResultPanel.Visible = false
 searchResultPanel.Parent = gui
-Instance.new("UICorner", searchResultPanel).CornerRadius = UDim.new(0, 8)
 
 local srTitle = Instance.new("TextLabel")
 srTitle.Size = UDim2.new(1, -60, 0, 25)
@@ -401,7 +451,6 @@ srMinBtn.Font = Enum.Font.GothamBold
 srMinBtn.TextSize = 14
 srMinBtn.Text = "-"
 srMinBtn.Parent = searchResultPanel
-Instance.new("UICorner", srMinBtn).CornerRadius = UDim.new(0, 4)
 
 local srCloseBtn = Instance.new("TextButton")
 srCloseBtn.Size = UDim2.new(0, 20, 0, 20)
@@ -412,7 +461,6 @@ srCloseBtn.Font = Enum.Font.GothamBold
 srCloseBtn.TextSize = 14
 srCloseBtn.Text = "X"
 srCloseBtn.Parent = searchResultPanel
-Instance.new("UICorner", srCloseBtn).CornerRadius = UDim.new(0, 4)
 
 local srContainer = Instance.new("Frame")
 srContainer.Size = UDim2.new(1, -10, 1, -35)
@@ -424,7 +472,6 @@ local srHeader = Instance.new("Frame")
 srHeader.Size = UDim2.new(1, 0, 0, 25)
 srHeader.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 srHeader.Parent = srContainer
-Instance.new("UICorner", srHeader).CornerRadius = UDim.new(0, 4)
 
 local srColWidths = {35, 200, 60, 280} 
 local srHeaders = {"No", "Name", "Dist", "Action"}
@@ -545,7 +592,6 @@ playerListPanel.BackgroundTransparency = 0.1
 playerListPanel.Active = true
 playerListPanel.Visible = false
 playerListPanel.Parent = gui
-Instance.new("UICorner", playerListPanel).CornerRadius = UDim.new(0, 8)
 
 local plTitle = Instance.new("TextLabel")
 plTitle.Size = UDim2.new(1, -60, 0, 25)
@@ -567,7 +613,6 @@ plMinBtn.Font = Enum.Font.GothamBold
 plMinBtn.TextSize = 14
 plMinBtn.Text = "-"
 plMinBtn.Parent = playerListPanel
-Instance.new("UICorner", plMinBtn).CornerRadius = UDim.new(0, 4)
 
 local plCloseBtn = Instance.new("TextButton")
 plCloseBtn.Size = UDim2.new(0, 20, 0, 20)
@@ -578,13 +623,13 @@ plCloseBtn.Font = Enum.Font.GothamBold
 plCloseBtn.TextSize = 14
 plCloseBtn.Text = "X"
 plCloseBtn.Parent = playerListPanel
-Instance.new("UICorner", plCloseBtn).CornerRadius = UDim.new(0, 4)
 
 local searchBox = Instance.new("TextBox")
 searchBox.Name = "SearchBox"
-searchBox.Size = UDim2.new(1, -20, 0, 25)
-searchBox.Position = UDim2.new(0, 10, 0, 32)
+searchBox.Size = UDim2.new(1, -10, 0, 25)
+searchBox.Position = UDim2.new(0, 5, 0, 32)
 searchBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+searchBox.BorderSizePixel = 0
 searchBox.TextColor3 = Color3.new(1, 1, 1)
 searchBox.PlaceholderText = "Search Name / NickName..."
 searchBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
@@ -593,7 +638,6 @@ searchBox.TextSize = 14
 searchBox.Text = ""
 searchBox.ClearTextOnFocus = false
 searchBox.Parent = playerListPanel
-Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 4)
 
 local listContainer = Instance.new("Frame")
 listContainer.Size = UDim2.new(1, -10, 1, -70)
@@ -604,10 +648,10 @@ listContainer.Parent = playerListPanel
 local headerFrame = Instance.new("Frame")
 headerFrame.Size = UDim2.new(1, 0, 0, 25)
 headerFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+headerFrame.BorderSizePixel = 0
 headerFrame.Parent = listContainer
-Instance.new("UICorner", headerFrame).CornerRadius = UDim.new(0, 4)
 
-local colWidths = {30, 100, 100, 55, 55, 55, 55} 
+local colWidths = {30, 115, 115, 60, 60, 60, 60} 
 local headers = {"No", "Name", "NickName", "Dist", "TP", "Cam", "Line"}
 
 local xPos = 5
@@ -628,6 +672,7 @@ local scrollingFrame = Instance.new("ScrollingFrame")
 scrollingFrame.Size = UDim2.new(1, 0, 1, -28)
 scrollingFrame.Position = UDim2.new(0, 0, 0, 28)
 scrollingFrame.BackgroundTransparency = 1
+scrollingFrame.BorderSizePixel = 0
 scrollingFrame.ScrollBarThickness = 4
 scrollingFrame.Parent = listContainer
 
@@ -787,30 +832,39 @@ freezeBtn.MouseButton1Click:Connect(function()
 end)
 
 -------------------------------------------------
--- FITUR MINIMIZE
+-- PANEL OPEN/CLOSE
 -------------------------------------------------
 
-minBtn.MouseButton1Click:Connect(function()
-	isMinimized = not isMinimized
-	if isMinimized then
-		panel.Size = UDim2.new(0, 280, 0, 30)
-		minBtn.Text = "+"
+local function setPanelOpen(open)
+	isPanelOpen = open
+	panel.Size = open and originalSize or UDim2.new(0, 90, 0, 30)
+	if open then
+		title.Size = UDim2.new(0, 105, 0, 30)
+		title.Position = UDim2.new(0, 8, 0, 0)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+	else
+		title.Size = UDim2.new(1, 0, 0, 30)
+		title.Position = UDim2.new(0, 0, 0, 0)
+		title.TextXAlignment = Enum.TextXAlignment.Center
+	end
+
+	pinBtn.Visible = open
+	evilBtn.Visible = open
+	freezeBtn.Visible = open
+
+	if open and isEvilMode then
 		for _, btn in pairs(featureButtons) do btn.Visible = false end
+		cmdBox.Visible = true
+		enterBtn.Visible = true
+		helpBtn.Visible = true
+	else
+		for _, btn in pairs(featureButtons) do btn.Visible = open end
 		cmdBox.Visible = false
 		enterBtn.Visible = false
 		helpBtn.Visible = false
-	else
-		panel.Size = originalSize
-		minBtn.Text = "-"
-		if isEvilMode then
-			cmdBox.Visible = true
-			enterBtn.Visible = true
-			helpBtn.Visible = true
-		else
-			for _, btn in pairs(featureButtons) do btn.Visible = true end
-		end
 	end
-end)
+end
+
 
 -------------------------------------------------
 -- HELPER FUNCTIONS FOR SEARCH ACTIONS
@@ -1180,7 +1234,7 @@ end
 
 local function performMeshScan()
 	clearMeshScanRows()
-	
+
 	local found = {}
 	local seen = {}
 
@@ -1367,8 +1421,8 @@ local function showLabelList()
 		row.BackgroundTransparency = 0.5
 		row.LayoutOrder = math.floor(data.Distance)
 		row.Parent = srScroll
-		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
-
+-- square search result rows
+		
 		local xPos = 5
 
 		local noL = Instance.new("TextLabel")
@@ -1418,7 +1472,7 @@ local function showLabelList()
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 11
 			b.Parent = row
-			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+
 			actionX = actionX + actionBtnWidth + actionBtnGap
 
 			b.MouseButton1Click:Connect(callback)
@@ -1536,7 +1590,7 @@ local function performSearch(searchName)
 		row.BackgroundTransparency = 0.5
 		row.LayoutOrder = math.floor(data.Distance)
 		row.Parent = srScroll
-		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
+
 
 		local xPos = 5
 
@@ -1587,7 +1641,7 @@ local function performSearch(searchName)
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 11
 			b.Parent = row
-			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+
 			actionX = actionX + actionBtnWidth + actionBtnGap
 
 			b.MouseButton1Click:Connect(callback)
@@ -1774,7 +1828,9 @@ end)
 -- DRAG UI
 -------------------------------------------------
 
-makeDraggable(panel)
+makePanelTitleDraggable(title, panel, function()
+	setPanelOpen(not isPanelOpen)
+end)
 makeDraggable(playerListPanel)
 makeDraggable(searchResultPanel)
 makeDraggable(meshScanPanel)
@@ -2307,7 +2363,6 @@ local function createPlayerRow(plr, index)
 	row.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 	row.BackgroundTransparency = 0.5
 	row.Parent = scrollingFrame
-	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
 
 	local xPos = 5
 
@@ -2366,8 +2421,7 @@ local function createPlayerRow(plr, index)
 	tpB.Font = Enum.Font.GothamBold
 	tpB.TextSize = 11
 	tpB.Parent = row
-	Instance.new("UICorner", tpB).CornerRadius = UDim.new(0, 4)
-
+	
 	tpB.MouseButton1Click:Connect(function()
 		local myChar = player.Character
 		if myChar then
@@ -2400,8 +2454,7 @@ local function createPlayerRow(plr, index)
 	camB.Font = Enum.Font.GothamBold
 	camB.TextSize = 11
 	camB.Parent = row
-	Instance.new("UICorner", camB).CornerRadius = UDim.new(0, 4)
-
+	
 	camB.MouseButton1Click:Connect(function()
 		if spectatingPlayer == plr then
 			stopSpectate()
@@ -2437,8 +2490,7 @@ local function createPlayerRow(plr, index)
 	lineB.Font = Enum.Font.GothamBold
 	lineB.TextSize = 11
 	lineB.Parent = row
-	Instance.new("UICorner", lineB).CornerRadius = UDim.new(0, 4)
-
+	
 	lineB.MouseButton1Click:Connect(function()
 		if plr.Character then
 			toggleLine(plr.Character, lineB)
