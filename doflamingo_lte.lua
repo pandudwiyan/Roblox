@@ -1,6 +1,7 @@
--- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 28
+-- Floating Tools UI (PC + Mobile) - Ghost Sphere Rev 29
 -- Fix: Object Mark Persistence + Add Line Feature + FREEZE FEATURE
 -- Update: e: commands fully Local-Side + i:scan Mesh/FBX Scanner
+-- Update: Title "SKIZOO" as Open/Close toggle + Hold to Drag
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -18,16 +19,20 @@ local playerGui = player:WaitForChild("PlayerGui")
 local gui = Instance.new("ScreenGui")
 gui.Name = "ToolsUI"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
 local panel = Instance.new("Frame")
+panel.Name = "MainPanel"
 panel.Size = UDim2.new(0, 280, 0, 95)
 panel.Position = UDim2.new(0.05, 0, 0.7, 0)
 panel.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
 panel.BackgroundTransparency = 0.3
 panel.Active = true
 panel.Parent = gui
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 
+-- Title (juga berfungsi sebagai tombol Open/Close + Drag)
 local title = Instance.new("TextButton")
 title.Name = "SkizooToggle"
 title.Size = UDim2.new(0, 105, 0, 30)
@@ -52,6 +57,7 @@ pinBtn.Font = Enum.Font.GothamBold
 pinBtn.TextSize = 12
 pinBtn.Text = "PIN"
 pinBtn.Parent = panel
+Instance.new("UICorner", pinBtn).CornerRadius = UDim.new(0, 4)
 
 -- Tombol Evil
 local evilBtn = Instance.new("TextButton")
@@ -64,6 +70,7 @@ evilBtn.Font = Enum.Font.GothamBold
 evilBtn.TextSize = 12
 evilBtn.Text = "EVIL"
 evilBtn.Parent = panel
+Instance.new("UICorner", evilBtn).CornerRadius = UDim.new(0, 4)
 
 -- Tombol Freeze
 local freezeBtn = Instance.new("TextButton")
@@ -76,6 +83,7 @@ freezeBtn.Font = Enum.Font.GothamBold
 freezeBtn.TextSize = 12
 freezeBtn.Text = "FREEZE"
 freezeBtn.Parent = panel
+Instance.new("UICorner", freezeBtn).CornerRadius = UDim.new(0, 4)
 
 -------------------------------------------------
 -- VARIABLES
@@ -84,6 +92,130 @@ freezeBtn.Parent = panel
 local isPinned = false
 local autoMarkingActive = false
 
+local selectedObject
+local selectedOriginalColor
+local broughtObjects = {}
+local lastClick = 0
+local lastObject
+local originalTransparency = {}
+local originalColors = {}
+local objectLabels = {}
+
+local ghostSphere = nil
+local ghostConnections = {}
+local mobileControls = nil
+
+local markedCFrame = nil
+local markedObjectInstance = nil
+local tempMarkCFrame = nil
+local isUndoMode = false
+local undoThread = nil
+
+local spectatingPlayer = nil
+local spectatingConnection = nil
+local playerRows = {}
+
+local spectatingTarget = nil
+local activeLines = {}
+local lineOriginAttachment = nil
+
+local isEvilMode = false
+local isPanelOpen = true
+local originalSize = panel.Size
+
+local currentSearchResults = {}
+local currentSearchTerm = ""
+local searchLoopConnection = nil
+
+local savedLabels = {}
+
+-- Freeze Variables
+local isFreezeActive = false
+local freezeStates = {}
+
+-------------------------------------------------
+-- FUNCTIONS
+-------------------------------------------------
+
+local function showRainbowNotification(text)
+	local character = player.Character
+	if not character then return end
+
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	local head = character:FindFirstChild("Head")
+	if not hrp then return end
+
+	local oldGui = character:FindFirstChild("RainbowNotify")
+	if oldGui then oldGui:Destroy() end
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "RainbowNotify"
+	billboard.Adornee = head or hrp
+	billboard.Size = UDim2.new(0, 200, 0, 50)
+	billboard.StudsOffset = Vector3.new(0, 3, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = character
+
+	local textLabel = Instance.new("TextLabel")
+	textLabel.Size = UDim2.new(1, 0, 1, 0)
+	textLabel.BackgroundTransparency = 1
+	textLabel.Text = text
+	textLabel.TextColor3 = Color3.new(1, 1, 1)
+	textLabel.TextStrokeTransparency = 0.8
+	textLabel.Font = Enum.Font.GothamBold
+	textLabel.TextSize = 20
+	textLabel.Parent = billboard
+
+	local rainbowConn
+	rainbowConn = RunService.RenderStepped:Connect(function()
+		if not billboard or not billboard.Parent then
+			rainbowConn:Disconnect()
+			return
+		end
+		local hue = tick() % 5 / 5
+		textLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
+	end)
+
+	task.delay(3, function()
+		if rainbowConn then rainbowConn:Disconnect() end
+		if billboard then billboard:Destroy() end
+	end)
+end
+
+local function makeDraggable(frame)
+	local dragging
+	local dragStart
+	local startPos
+
+	frame.InputBegan:Connect(function(input)
+		if isPinned then return end
+
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+			frame.ZIndex = 10
+		end
+	end)
+
+	frame.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+			frame.ZIndex = 1
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging then
+			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+				local delta = input.Position - dragStart
+				frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end
+	end)
+end
+
+-- Title: Klik = Open/Close, Tahan 0.35s = Drag
 local function makePanelTitleDraggable(button, frame, onClick)
 	local activeInput
 	local pressPosition
@@ -158,129 +290,6 @@ local function makePanelTitleDraggable(button, frame, onClick)
 	end)
 end
 
-local selectedObject
-local selectedOriginalColor
-local broughtObjects = {}
-local lastClick = 0
-local lastObject
-local originalTransparency = {}
-local originalColors = {}
-local objectLabels = {}
-
-local ghostSphere = nil 
-local ghostConnections = {}
-local mobileControls = nil
-
-local markedCFrame = nil
-local markedObjectInstance = nil 
-local tempMarkCFrame = nil
-local isUndoMode = false
-local undoThread = nil
-
-local spectatingPlayer = nil
-local spectatingConnection = nil
-local playerRows = {}
-
-local spectatingTarget = nil
-local activeLines = {}
-local lineOriginAttachment = nil
-
-local isEvilMode = false
-local isPanelOpen = true
-local originalSize = panel.Size
-
-local currentSearchResults = {} 
-local currentSearchTerm = ""
-local searchLoopConnection = nil
-
-local savedLabels = {}
-
--- Freeze Variables
-local isFreezeActive = false
-local freezeStates = {}
-
--------------------------------------------------
--- FUNCTIONS
--------------------------------------------------
-
-local function showRainbowNotification(text)
-	local character = player.Character
-	if not character then return end
-
-	local hrp = character:FindFirstChild("HumanoidRootPart")
-	local head = character:FindFirstChild("Head")
-	if not hrp then return end
-
-	local oldGui = character:FindFirstChild("RainbowNotify")
-	if oldGui then oldGui:Destroy() end
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "RainbowNotify"
-	billboard.Adornee = head or hrp
-	billboard.Size = UDim2.new(0, 200, 0, 50)
-	billboard.StudsOffset = Vector3.new(0, 3, 0)
-	billboard.AlwaysOnTop = true
-	billboard.Parent = character
-
-	local textLabel = Instance.new("TextLabel")
-	textLabel.Size = UDim2.new(1, 0, 1, 0)
-	textLabel.BackgroundTransparency = 1
-	textLabel.Text = text
-	textLabel.TextColor3 = Color3.new(1, 1, 1)
-	textLabel.TextStrokeTransparency = 0.8
-	textLabel.Font = Enum.Font.GothamBold
-	textLabel.TextSize = 20
-	textLabel.Parent = billboard
-
-	local rainbowConn
-	rainbowConn = RunService.RenderStepped:Connect(function()
-		if not billboard or not billboard.Parent then 
-			rainbowConn:Disconnect()
-			return 
-		end
-		local hue = tick() % 5 / 5
-		textLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
-	end)
-
-	task.delay(3, function()
-		if rainbowConn then rainbowConn:Disconnect() end
-		if billboard then billboard:Destroy() end
-	end)
-end
-
-local function makeDraggable(frame)
-	local dragging
-	local dragStart
-	local startPos
-
-	frame.InputBegan:Connect(function(input)
-		if isPinned then return end 
-
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragStart = input.Position
-			startPos = frame.Position
-			frame.ZIndex = 10 
-		end
-	end)
-
-	frame.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = false
-			frame.ZIndex = 1
-		end
-	end)
-
-	UserInputService.InputChanged:Connect(function(input)
-		if dragging then
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-				local delta = input.Position - dragStart
-				frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-			end
-		end
-	end)
-end
-
 -------------------------------------------------
 -- BUTTON CREATOR
 -------------------------------------------------
@@ -300,7 +309,8 @@ local function createButton(text, x, y, color)
 	btn.Font = Enum.Font.Gotham
 	btn.TextSize = 13
 	btn.Parent = panel
-		return btn
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	return btn
 end
 
 -------------------------------------------------
@@ -334,6 +344,7 @@ cmdBox.Text = ""
 cmdBox.Visible = false
 cmdBox.ClearTextOnFocus = false
 cmdBox.Parent = panel
+Instance.new("UICorner", cmdBox).CornerRadius = UDim.new(0, 4)
 
 local enterBtn = Instance.new("TextButton")
 enterBtn.Name = "EnterBtn"
@@ -346,6 +357,7 @@ enterBtn.TextSize = 14
 enterBtn.Text = "Enter"
 enterBtn.Visible = false
 enterBtn.Parent = panel
+Instance.new("UICorner", enterBtn).CornerRadius = UDim.new(0, 6)
 
 local helpBtn = Instance.new("TextButton")
 helpBtn.Name = "HelpBtn"
@@ -358,6 +370,7 @@ helpBtn.TextSize = 13
 helpBtn.Text = "Help"
 helpBtn.Visible = false
 helpBtn.Parent = panel
+Instance.new("UICorner", helpBtn).CornerRadius = UDim.new(0, 6)
 
 local helpPanel = Instance.new("Frame")
 helpPanel.Name = "HelpPanel"
@@ -368,6 +381,7 @@ helpPanel.BackgroundTransparency = 0.05
 helpPanel.Visible = false
 helpPanel.Active = true
 helpPanel.Parent = gui
+Instance.new("UICorner", helpPanel).CornerRadius = UDim.new(0, 8)
 
 local helpTitle = Instance.new("TextLabel")
 helpTitle.Size = UDim2.new(1, -50, 0, 32)
@@ -389,6 +403,7 @@ helpCloseBtn.Font = Enum.Font.GothamBold
 helpCloseBtn.TextSize = 14
 helpCloseBtn.Text = "X"
 helpCloseBtn.Parent = helpPanel
+Instance.new("UICorner", helpCloseBtn).CornerRadius = UDim.new(0, 5)
 
 local helpScroll = Instance.new("ScrollingFrame")
 helpScroll.Name = "HelpScroll"
@@ -401,6 +416,7 @@ helpScroll.ScrollBarThickness = 6
 helpScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 helpScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 helpScroll.Parent = helpPanel
+Instance.new("UICorner", helpScroll).CornerRadius = UDim.new(0, 5)
 
 local helpText = Instance.new("TextLabel")
 helpText.Name = "HelpText"
@@ -430,6 +446,7 @@ searchResultPanel.BackgroundTransparency = 0.1
 searchResultPanel.Active = true
 searchResultPanel.Visible = false
 searchResultPanel.Parent = gui
+Instance.new("UICorner", searchResultPanel).CornerRadius = UDim.new(0, 8)
 
 local srTitle = Instance.new("TextLabel")
 srTitle.Size = UDim2.new(1, -60, 0, 25)
@@ -451,6 +468,7 @@ srMinBtn.Font = Enum.Font.GothamBold
 srMinBtn.TextSize = 14
 srMinBtn.Text = "-"
 srMinBtn.Parent = searchResultPanel
+Instance.new("UICorner", srMinBtn).CornerRadius = UDim.new(0, 4)
 
 local srCloseBtn = Instance.new("TextButton")
 srCloseBtn.Size = UDim2.new(0, 20, 0, 20)
@@ -461,6 +479,7 @@ srCloseBtn.Font = Enum.Font.GothamBold
 srCloseBtn.TextSize = 14
 srCloseBtn.Text = "X"
 srCloseBtn.Parent = searchResultPanel
+Instance.new("UICorner", srCloseBtn).CornerRadius = UDim.new(0, 4)
 
 local srContainer = Instance.new("Frame")
 srContainer.Size = UDim2.new(1, -10, 1, -35)
@@ -472,8 +491,9 @@ local srHeader = Instance.new("Frame")
 srHeader.Size = UDim2.new(1, 0, 0, 25)
 srHeader.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 srHeader.Parent = srContainer
+Instance.new("UICorner", srHeader).CornerRadius = UDim.new(0, 4)
 
-local srColWidths = {35, 200, 60, 280} 
+local srColWidths = {35, 200, 60, 280}
 local srHeaders = {"No", "Name", "Dist", "Action"}
 local srXPos = 5
 for i, h in ipairs(srHeaders) do
@@ -585,13 +605,14 @@ end)
 
 local playerListPanel = Instance.new("Frame")
 playerListPanel.Name = "PlayerListPanel"
-playerListPanel.Size = UDim2.new(0, 520, 0, 300) 
+playerListPanel.Size = UDim2.new(0, 520, 0, 300)
 playerListPanel.Position = UDim2.new(0.3, 0, 0.3, 0)
 playerListPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 playerListPanel.BackgroundTransparency = 0.1
 playerListPanel.Active = true
 playerListPanel.Visible = false
 playerListPanel.Parent = gui
+Instance.new("UICorner", playerListPanel).CornerRadius = UDim.new(0, 8)
 
 local plTitle = Instance.new("TextLabel")
 plTitle.Size = UDim2.new(1, -60, 0, 25)
@@ -613,6 +634,7 @@ plMinBtn.Font = Enum.Font.GothamBold
 plMinBtn.TextSize = 14
 plMinBtn.Text = "-"
 plMinBtn.Parent = playerListPanel
+Instance.new("UICorner", plMinBtn).CornerRadius = UDim.new(0, 4)
 
 local plCloseBtn = Instance.new("TextButton")
 plCloseBtn.Size = UDim2.new(0, 20, 0, 20)
@@ -623,6 +645,7 @@ plCloseBtn.Font = Enum.Font.GothamBold
 plCloseBtn.TextSize = 14
 plCloseBtn.Text = "X"
 plCloseBtn.Parent = playerListPanel
+Instance.new("UICorner", plCloseBtn).CornerRadius = UDim.new(0, 4)
 
 local searchBox = Instance.new("TextBox")
 searchBox.Name = "SearchBox"
@@ -638,6 +661,7 @@ searchBox.TextSize = 14
 searchBox.Text = ""
 searchBox.ClearTextOnFocus = false
 searchBox.Parent = playerListPanel
+Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 4)
 
 local listContainer = Instance.new("Frame")
 listContainer.Size = UDim2.new(1, -10, 1, -70)
@@ -650,8 +674,9 @@ headerFrame.Size = UDim2.new(1, 0, 0, 25)
 headerFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 headerFrame.BorderSizePixel = 0
 headerFrame.Parent = listContainer
+Instance.new("UICorner", headerFrame).CornerRadius = UDim.new(0, 4)
 
-local colWidths = {30, 115, 115, 60, 60, 60, 60} 
+local colWidths = {30, 115, 115, 60, 60, 60, 60}
 local headers = {"No", "Name", "NickName", "Dist", "TP", "Cam", "Line"}
 
 local xPos = 5
@@ -711,133 +736,13 @@ local markBtn = createMenuButton("Mark", 70, Color3.fromRGB(100, 0, 150))
 local deleteBtn = createMenuButton("Delete", 100, Color3.fromRGB(255, 0, 0))
 
 -------------------------------------------------
--- TOGGLE PIN & EVIL MODE & FREEZE MODE
--------------------------------------------------
-
-pinBtn.MouseButton1Click:Connect(function()
-	isPinned = not isPinned
-	if isPinned then
-		pinBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
-	else
-		pinBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-	end
-end)
-
-evilBtn.MouseButton1Click:Connect(function()
-	isEvilMode = not isEvilMode
-	if isEvilMode then
-		evilBtn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
-		for _, btn in pairs(featureButtons) do btn.Visible = false end
-		cmdBox.Visible = true
-		enterBtn.Visible = true
-		helpBtn.Visible = true
-	else
-		evilBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-		for _, btn in pairs(featureButtons) do btn.Visible = true end
-		cmdBox.Visible = false
-		enterBtn.Visible = false
-		helpBtn.Visible = false
-		helpPanel.Visible = false
-	end
-end)
-
--- FREEZE BUTTON LOGIC
-freezeBtn.MouseButton1Click:Connect(function()
-	if isFreezeActive then
-		-- OFF: Restore State
-		for obj, state in pairs(freezeStates) do
-			if obj and obj.Parent then
-				obj.Anchored = state.Anchored
-				obj.CustomPhysicalProperties = state.CustomPhysicalProperties
-				obj.TopSurface = state.Surfaces.Top
-				obj.BottomSurface = state.Surfaces.Bottom
-				obj.LeftSurface = state.Surfaces.Left
-				obj.RightSurface = state.Surfaces.Right
-				obj.FrontSurface = state.Surfaces.Front
-				obj.BackSurface = state.Surfaces.Back
-
-				for _, inst in ipairs(state.DisabledInstances) do
-					if inst and inst.Parent then
-						if inst:IsA("Constraint") then
-							inst.Enabled = true
-						end
-					end
-				end
-			end
-		end
-		freezeStates = {}
-		isFreezeActive = false
-		freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-		freezeBtn.Text = "FREEZE"
-		showRainbowNotification("Unfrozen")
-	else
-		-- ON: Freeze World
-		freezeStates = {}
-
-		for _, obj in ipairs(workspace:GetDescendants()) do
-			if obj:IsA("BasePart") then
-				local model = obj:FindFirstAncestorOfClass("Model")
-				-- Skip Player/Humanoid
-				if not (model and model:FindFirstChildOfClass("Humanoid")) then
-
-					freezeStates[obj] = {
-						Anchored = obj.Anchored,
-						CustomPhysicalProperties = obj.CustomPhysicalProperties,
-						Surfaces = {
-							Top = obj.TopSurface,
-							Bottom = obj.BottomSurface,
-							Left = obj.LeftSurface,
-							Right = obj.RightSurface,
-							Front = obj.FrontSurface,
-							Back = obj.BackSurface,
-						},
-						DisabledInstances = {} 
-					}
-
-					-- Apply Freeze
-					obj.Anchored = true
-					obj.Velocity = Vector3.zero
-					obj.RotVelocity = Vector3.zero
-					obj.CustomPhysicalProperties = PhysicalProperties.new(0, 1, 0, 100, 100)
-
-					obj.TopSurface = Enum.SurfaceType.Studs
-					obj.BottomSurface = Enum.SurfaceType.Studs
-					obj.LeftSurface = Enum.SurfaceType.Studs
-					obj.RightSurface = Enum.SurfaceType.Studs
-					obj.FrontSurface = Enum.SurfaceType.Studs
-					obj.BackSurface = Enum.SurfaceType.Studs
-
-					-- Disable Constraints/Movers
-					for _, child in ipairs(obj:GetChildren()) do
-						if child:IsA("BodyMover") or child:IsA("Constraint") then
-							if child:IsA("Constraint") and child.Enabled then
-								table.insert(freezeStates[obj].DisabledInstances, child)
-								child.Enabled = false
-							elseif child:IsA("BodyMover") then
-								table.insert(freezeStates[obj].DisabledInstances, child)
-								child.Archivable = false
-								child:Destroy()
-							end
-						end
-					end
-				end
-			end
-		end
-
-		isFreezeActive = true
-		freezeBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-		freezeBtn.Text = "UNFREEZE"
-		showRainbowNotification("Frozen")
-	end
-end)
-
--------------------------------------------------
 -- PANEL OPEN/CLOSE
 -------------------------------------------------
 
 local function setPanelOpen(open)
 	isPanelOpen = open
 	panel.Size = open and originalSize or UDim2.new(0, 90, 0, 30)
+
 	if open then
 		title.Size = UDim2.new(0, 105, 0, 30)
 		title.Position = UDim2.new(0, 8, 0, 0)
@@ -865,9 +770,123 @@ local function setPanelOpen(open)
 	end
 end
 
+-------------------------------------------------
+-- TOGGLE PIN & EVIL MODE & FREEZE MODE
+-------------------------------------------------
+
+pinBtn.MouseButton1Click:Connect(function()
+	isPinned = not isPinned
+	if isPinned then
+		pinBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+	else
+		pinBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+	end
+end)
+
+evilBtn.MouseButton1Click:Connect(function()
+	isEvilMode = not isEvilMode
+	if isEvilMode then
+		evilBtn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+		for _, btn in pairs(featureButtons) do btn.Visible = false end
+		cmdBox.Visible = true
+		enterBtn.Visible = true
+		helpBtn.Visible = true
+	else
+		evilBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+		for _, btn in pairs(featureButtons) do btn.Visible = isPanelOpen end
+		cmdBox.Visible = false
+		enterBtn.Visible = false
+		helpBtn.Visible = false
+		helpPanel.Visible = false
+	end
+end)
+
+-- FREEZE BUTTON LOGIC
+freezeBtn.MouseButton1Click:Connect(function()
+	if isFreezeActive then
+		for obj, state in pairs(freezeStates) do
+			if obj and obj.Parent then
+				obj.Anchored = state.Anchored
+				obj.CustomPhysicalProperties = state.CustomPhysicalProperties
+				obj.TopSurface = state.Surfaces.Top
+				obj.BottomSurface = state.Surfaces.Bottom
+				obj.LeftSurface = state.Surfaces.Left
+				obj.RightSurface = state.Surfaces.Right
+				obj.FrontSurface = state.Surfaces.Front
+				obj.BackSurface = state.Surfaces.Back
+
+				for _, inst in ipairs(state.DisabledInstances) do
+					if inst and inst.Parent then
+						if inst:IsA("Constraint") then
+							inst.Enabled = true
+						end
+					end
+				end
+			end
+		end
+		freezeStates = {}
+		isFreezeActive = false
+		freezeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+		freezeBtn.Text = "FREEZE"
+		showRainbowNotification("Unfrozen")
+	else
+		freezeStates = {}
+
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				local model = obj:FindFirstAncestorOfClass("Model")
+				if not (model and model:FindFirstChildOfClass("Humanoid")) then
+					freezeStates[obj] = {
+						Anchored = obj.Anchored,
+						CustomPhysicalProperties = obj.CustomPhysicalProperties,
+						Surfaces = {
+							Top = obj.TopSurface,
+							Bottom = obj.BottomSurface,
+							Left = obj.LeftSurface,
+							Right = obj.RightSurface,
+							Front = obj.FrontSurface,
+							Back = obj.BackSurface,
+						},
+						DisabledInstances = {}
+					}
+
+					obj.Anchored = true
+					obj.AssemblyLinearVelocity = Vector3.zero
+					obj.AssemblyAngularVelocity = Vector3.zero
+					obj.CustomPhysicalProperties = PhysicalProperties.new(0, 1, 0, 100, 100)
+
+					obj.TopSurface = Enum.SurfaceType.Studs
+					obj.BottomSurface = Enum.SurfaceType.Studs
+					obj.LeftSurface = Enum.SurfaceType.Studs
+					obj.RightSurface = Enum.SurfaceType.Studs
+					obj.FrontSurface = Enum.SurfaceType.Studs
+					obj.BackSurface = Enum.SurfaceType.Studs
+
+					for _, child in ipairs(obj:GetChildren()) do
+						if child:IsA("BodyMover") or child:IsA("Constraint") then
+							if child:IsA("Constraint") and child.Enabled then
+								table.insert(freezeStates[obj].DisabledInstances, child)
+								child.Enabled = false
+							elseif child:IsA("BodyMover") then
+								table.insert(freezeStates[obj].DisabledInstances, child)
+								child.Archivable = false
+								child:Destroy()
+							end
+						end
+					end
+				end
+			end
+		end
+
+		isFreezeActive = true
+		freezeBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+		freezeBtn.Text = "UNFREEZE"
+		showRainbowNotification("Frozen")
+	end
+end)
 
 -------------------------------------------------
--- HELPER FUNCTIONS FOR SEARCH ACTIONS
+-- HELPER FUNCTIONS
 -------------------------------------------------
 
 local function getObjectPosition(obj)
@@ -936,10 +955,12 @@ local function toggleLine(objOrLabel, btn)
 	if activeLines[objOrLabel] then
 		if activeLines[objOrLabel].Beam then activeLines[objOrLabel].Beam:Destroy() end
 		if activeLines[objOrLabel].Attach then activeLines[objOrLabel].Attach:Destroy() end
-		if activeLines[objOrLabel].Part then activeLines[objOrLabel].Part:Destroy() end 
+		if activeLines[objOrLabel].Part then activeLines[objOrLabel].Part:Destroy() end
 		activeLines[objOrLabel] = nil
-		btn.Text = "Line"
-		btn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+		if btn then
+			btn.Text = "Line"
+			btn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+		end
 	else
 		local origin = ensureLineOrigin()
 		if origin and position then
@@ -964,19 +985,21 @@ local function toggleLine(objOrLabel, btn)
 				attach.Parent = targetPart
 
 				local beam = Instance.new("Beam")
-				beam.Color = ColorSequence.new(isLabel and Color3.fromRGB(255, 0, 255) or Color3.fromRGB(255, 0, 0)) 
-				beam.Transparency = NumberSequence.new(0) 
-				beam.LightEmission = 1 
-				beam.Width0 = 2 
+				beam.Color = ColorSequence.new(isLabel and Color3.fromRGB(255, 0, 255) or Color3.fromRGB(255, 0, 0))
+				beam.Transparency = NumberSequence.new(0)
+				beam.LightEmission = 1
+				beam.Width0 = 2
 				beam.Width1 = 2
-				beam.FaceCamera = true 
+				beam.FaceCamera = true
 				beam.Attachment0 = origin
 				beam.Attachment1 = attach
 				beam.Parent = targetPart
 
 				activeLines[objOrLabel] = {Beam = beam, Attach = attach, Part = isLabel and targetPart or nil}
-				btn.Text = "Hide"
-				btn.BackgroundColor3 = Color3.fromRGB(255, 100, 100)
+				if btn then
+					btn.Text = "Hide"
+					btn.BackgroundColor3 = Color3.fromRGB(255, 100, 100)
+				end
 			else
 				showRainbowNotification("Cannot attach line")
 			end
@@ -990,8 +1013,10 @@ local function spectateObject(objOrLabel, btn)
 
 	if spectatingTarget == objOrLabel then
 		stopSpectate()
-		btn.Text = "Spec"
-		btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+		if btn then
+			btn.Text = "Spec"
+			btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+		end
 	else
 		stopSpectate()
 		spectatingTarget = objOrLabel
@@ -1006,8 +1031,7 @@ local function spectateObject(objOrLabel, btn)
 			p.Position = position
 			p.Parent = Workspace
 
-			objOrLabel.Marker = p 
-
+			objOrLabel.Marker = p
 			Workspace.CurrentCamera.CameraSubject = p
 		else
 			local targetPart = getTargetPart(objOrLabel)
@@ -1018,8 +1042,10 @@ local function spectateObject(objOrLabel, btn)
 			end
 		end
 
-		btn.Text = "Stop"
-		btn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+		if btn then
+			btn.Text = "Stop"
+			btn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+		end
 	end
 end
 
@@ -1036,8 +1062,10 @@ local function toggleBring(obj, btn)
 			obj.CFrame = broughtObjects[obj]
 		end
 		broughtObjects[obj] = nil
-		btn.Text = "Bring"
-		btn.BackgroundColor3 = Color3.fromRGB(255, 180, 0)
+		if btn then
+			btn.Text = "Bring"
+			btn.BackgroundColor3 = Color3.fromRGB(255, 180, 0)
+		end
 	else
 		broughtObjects[obj] = obj:IsA("Model") and obj:GetPivot() or obj.CFrame
 		local cf = hrp.CFrame * CFrame.new(0, 0, -5)
@@ -1047,8 +1075,10 @@ local function toggleBring(obj, btn)
 		elseif obj:IsA("BasePart") then
 			obj.CFrame = cf
 		end
-		btn.Text = "Unbring"
-		btn.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+		if btn then
+			btn.Text = "Unbring"
+			btn.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+		end
 	end
 end
 
@@ -1065,7 +1095,7 @@ local function deleteObject(obj)
 end
 
 -------------------------------------------------
--- LOCAL TOOLS (e: commands - fully client side)
+-- LOCAL TOOLS (e: commands)
 -------------------------------------------------
 
 local function createSpeedCoilTool()
@@ -1189,10 +1219,6 @@ local function createBunshinTool()
 				showRainbowNotification("Bunshin expired")
 			end
 		end)
-	end)
-
-	tool.Unequipped:Connect(function()
-		-- Clone tetap hidup meski tool di-unequip
 	end)
 
 	return tool
@@ -1386,10 +1412,6 @@ local function handleAutoMarking()
 	end
 end
 
--------------------------------------------------
--- LABEL SYSTEM FUNCTIONS
--------------------------------------------------
-
 local function showLabelList()
 	clearSearchRows()
 	currentSearchTerm = "Label List"
@@ -1397,7 +1419,7 @@ local function showLabelList()
 	searchResultPanel.Visible = true
 	srTitle.Text = "Saved Labels (" .. #savedLabels .. ")"
 
-	local actionBtnWidth = 45 
+	local actionBtnWidth = 45
 	local actionBtnGap = 3
 
 	local sortedLabels = {}
@@ -1421,8 +1443,8 @@ local function showLabelList()
 		row.BackgroundTransparency = 0.5
 		row.LayoutOrder = math.floor(data.Distance)
 		row.Parent = srScroll
--- square search result rows
-		
+		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
+
 		local xPos = 5
 
 		local noL = Instance.new("TextLabel")
@@ -1472,9 +1494,8 @@ local function showLabelList()
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 11
 			b.Parent = row
-
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
 			actionX = actionX + actionBtnWidth + actionBtnGap
-
 			b.MouseButton1Click:Connect(callback)
 			return b
 		end
@@ -1515,9 +1536,6 @@ local function showLabelList()
 		table.insert(currentSearchResults, {IsLabel = true, Position = data.Position, Row = row, DistLabel = distL})
 	end
 
-	srLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		srScroll.CanvasSize = UDim2.new(0, 0, 0, srLayout.AbsoluteContentSize.Y)
-	end)
 	srScroll.CanvasSize = UDim2.new(0, 0, 0, srLayout.AbsoluteContentSize.Y)
 
 	if not searchLoopConnection then
@@ -1580,7 +1598,7 @@ local function performSearch(searchName)
 	searchResultPanel.Visible = true
 	srTitle.Text = "Search: " .. searchName .. " (" .. #foundObjects .. " found)"
 
-	local actionBtnWidth = 45 
+	local actionBtnWidth = 45
 	local actionBtnGap = 3
 
 	for i, data in pairs(foundObjects) do
@@ -1590,7 +1608,7 @@ local function performSearch(searchName)
 		row.BackgroundTransparency = 0.5
 		row.LayoutOrder = math.floor(data.Distance)
 		row.Parent = srScroll
-
+		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
 
 		local xPos = 5
 
@@ -1641,9 +1659,8 @@ local function performSearch(searchName)
 			b.Font = Enum.Font.GothamBold
 			b.TextSize = 11
 			b.Parent = row
-
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
 			actionX = actionX + actionBtnWidth + actionBtnGap
-
 			b.MouseButton1Click:Connect(callback)
 			return b
 		end
@@ -1688,9 +1705,6 @@ local function performSearch(searchName)
 		table.insert(currentSearchResults, {Object = data.Object, Row = row, DistLabel = distL})
 	end
 
-	srLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		srScroll.CanvasSize = UDim2.new(0, 0, 0, srLayout.AbsoluteContentSize.Y)
-	end)
 	srScroll.CanvasSize = UDim2.new(0, 0, 0, srLayout.AbsoluteContentSize.Y)
 
 	if not searchLoopConnection then
@@ -1734,20 +1748,20 @@ local function openHelp()
 		"<b>:help</b>  — menampilkan panduan ini.",
 		"",
 		"<b>PENCARIAN OBJEK</b>",
-		"<b>w:[kata]</b>  — mencari objek di Workspace berdasarkan nama. Spasi setelah titik dua boleh.",
+		"<b>w:[kata]</b>  — mencari objek di Workspace berdasarkan nama.",
 		"",
 		"<b>LABEL POSISI</b>",
-		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini dengan nama label.",
+		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini.",
 		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan.",
 		"",
 		"<b>EQUIP ITEM (LOCAL)</b>",
-		"<b>e:bunshin</b> / <b>e:bunsin</b>  — menambah Tool Bunshin ke hotbar (local). Saat equip muncul clone umpan selama 5 menit.",
-		"<b>e:coil</b>  — menambah Speed Coil ke hotbar (local). Equip = 1.5×, tiap klik +0.5×.",
+		"<b>e:bunshin</b> / <b>e:bunsin</b>  — Tool Bunshin (local). Equip = clone 5 menit.",
+		"<b>e:coil</b>  — Speed Coil (local). Equip = 1.5×, tiap klik +0.5×.",
 		"",
 		"<b>MESH / FBX SCANNER</b>",
-		"<b>i:scan</b>  — scan seluruh room, menampilkan semua MeshId (rbxassetid) yang bisa dicopy.",
+		"<b>i:scan</b>  — scan seluruh room, tampilkan MeshId yang bisa dicopy.",
 		"",
-		"<font color='#AEB8C4'>Semua perintah e: dan i: berjalan sepenuhnya Local Side (tidak ke server).</font>"
+		"<font color='#AEB8C4'>Semua perintah e: dan i: berjalan sepenuhnya Local Side.</font>"
 	}, "\n")
 	helpPanel.Visible = true
 end
@@ -1790,7 +1804,6 @@ local function runCommand(rawText)
 		return
 	end
 
-	-- e: commands (LOCAL)
 	if lowerText == "e:bunshin" or lowerText == "e:bunsin" then
 		giveLocalTool("Bunshin")
 		cmdBox.Text = ""
@@ -1801,7 +1814,6 @@ local function runCommand(rawText)
 		return
 	end
 
-	-- i:scan (LOCAL Mesh Scanner)
 	if lowerText == "i:scan" then
 		performMeshScan()
 		cmdBox.Text = ""
@@ -2053,7 +2065,7 @@ local function toggleVision()
 							label.Name = "NameLabel"
 							label.Size = UDim2.new(0, 100, 0, 20)
 							label.StudsOffset = Vector3.new(0, 2.5, 0)
-							label.AlwaysOnTop = true 
+							label.AlwaysOnTop = true
 							label.Parent = head
 							local textLabel = Instance.new("TextLabel")
 							textLabel.Size = UDim2.new(1, 0, 1, 0)
@@ -2075,7 +2087,7 @@ local function toggleVision()
 						label.Name = "NameLabel"
 						label.Size = UDim2.new(0, 100, 0, 20)
 						label.StudsOffset = Vector3.new(0, 2, 0)
-						label.AlwaysOnTop = true 
+						label.AlwaysOnTop = true
 						label.Parent = obj
 						local textLabel = Instance.new("TextLabel")
 						textLabel.Size = UDim2.new(1, 0, 1, 0)
@@ -2186,7 +2198,7 @@ markBtn.MouseButton1Click:Connect(function()
 	end
 
 	markedObjectInstance = selectedObject
-	markedCFrame = nil 
+	markedCFrame = nil
 
 	selectedObject:SetAttribute("Marked", true)
 
@@ -2218,7 +2230,7 @@ markingBtn.MouseButton1Click:Connect(function()
 	local hrp = char:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 
-	markedObjectInstance = nil 
+	markedObjectInstance = nil
 	markedCFrame = hrp.CFrame
 	markingBtn.Text = "Marked!"
 	markingBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
@@ -2249,7 +2261,7 @@ tpMarkBtn.MouseButton1Click:Connect(function()
 		if undoThread then task.cancel(undoThread) end
 		tpMarkBtn.Text = "Teleport"
 		tpMarkBtn.BackgroundColor3 = Color3.fromRGB(100, 0, 150)
-		return 
+		return
 	end
 
 	if markedObjectInstance and markedObjectInstance.Parent then
@@ -2257,7 +2269,7 @@ tpMarkBtn.MouseButton1Click:Connect(function()
 
 		local pos = getObjectPosition(markedObjectInstance)
 		if pos then
-			tempMarkCFrame = hrp.CFrame 
+			tempMarkCFrame = hrp.CFrame
 			hrp.CFrame = CFrame.new(pos + Vector3.new(0, 5, 0))
 
 			isUndoMode = true
@@ -2363,6 +2375,7 @@ local function createPlayerRow(plr, index)
 	row.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
 	row.BackgroundTransparency = 0.5
 	row.Parent = scrollingFrame
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 4)
 
 	local xPos = 5
 
@@ -2421,7 +2434,8 @@ local function createPlayerRow(plr, index)
 	tpB.Font = Enum.Font.GothamBold
 	tpB.TextSize = 11
 	tpB.Parent = row
-	
+	Instance.new("UICorner", tpB).CornerRadius = UDim.new(0, 4)
+
 	tpB.MouseButton1Click:Connect(function()
 		local myChar = player.Character
 		if myChar then
@@ -2454,7 +2468,8 @@ local function createPlayerRow(plr, index)
 	camB.Font = Enum.Font.GothamBold
 	camB.TextSize = 11
 	camB.Parent = row
-	
+	Instance.new("UICorner", camB).CornerRadius = UDim.new(0, 4)
+
 	camB.MouseButton1Click:Connect(function()
 		if spectatingPlayer == plr then
 			stopSpectate()
@@ -2484,13 +2499,14 @@ local function createPlayerRow(plr, index)
 	local lineB = Instance.new("TextButton")
 	lineB.Size = UDim2.new(0, colWidths[7] - 8, 1, -4)
 	lineB.Position = UDim2.new(0, xPos + 4, 0, 2)
-	lineB.BackgroundColor3 = Color3.fromRGB(100, 100, 100) 
+	lineB.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
 	lineB.Text = "Line"
 	lineB.TextColor3 = Color3.new(1, 1, 1)
 	lineB.Font = Enum.Font.GothamBold
 	lineB.TextSize = 11
 	lineB.Parent = row
-	
+	Instance.new("UICorner", lineB).CornerRadius = UDim.new(0, 4)
+
 	lineB.MouseButton1Click:Connect(function()
 		if plr.Character then
 			toggleLine(plr.Character, lineB)
@@ -2500,12 +2516,12 @@ local function createPlayerRow(plr, index)
 	end)
 
 	playerRows[plr] = {
-		Row = row, 
-		DistLabel = distL, 
-		CamBtn = camB, 
-		NameLabel = nameL, 
+		Row = row,
+		DistLabel = distL,
+		CamBtn = camB,
+		NameLabel = nameL,
 		NickLabel = nickL,
-		LineBtn = lineB 
+		LineBtn = lineB
 	}
 end
 
@@ -2542,17 +2558,17 @@ searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 end)
 
 local function initPlayerList()
-	for _, data in pairs(playerRows) do 
-		if data.Row then 
-			data.Row:Destroy() 
-		end 
+	for _, data in pairs(playerRows) do
+		if data.Row then
+			data.Row:Destroy()
+		end
 	end
 	playerRows = {}
 	local i = 1
 	for _, plr in pairs(Players:GetPlayers()) do
-		if plr ~= player then 
-			createPlayerRow(plr, i) 
-			i = i + 1 
+		if plr ~= player then
+			createPlayerRow(plr, i)
+			i = i + 1
 		end
 	end
 	plTitle.Text = "Player ("..(i-1).." Player)"
@@ -2563,9 +2579,9 @@ listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 	scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y)
 end)
 
-Players.PlayerAdded:Connect(function(plr) 
-	task.wait(1) 
-	initPlayerList() 
+Players.PlayerAdded:Connect(function(plr)
+	task.wait(1)
+	initPlayerList()
 end)
 
 Players.PlayerRemoving:Connect(function(plr)
@@ -2573,15 +2589,15 @@ Players.PlayerRemoving:Connect(function(plr)
 		toggleLine(plr.Character, playerRows[plr] and playerRows[plr].LineBtn)
 	end
 
-	if playerRows[plr] then 
-		if playerRows[plr].Row then 
-			playerRows[plr].Row:Destroy() 
+	if playerRows[plr] then
+		if playerRows[plr].Row then
+			playerRows[plr].Row:Destroy()
 		end
-		playerRows[plr] = nil 
+		playerRows[plr] = nil
 	end
 
-	if spectatingPlayer == plr then 
-		stopSpectate() 
+	if spectatingPlayer == plr then
+		stopSpectate()
 	end
 
 	initPlayerList()
@@ -2605,3 +2621,8 @@ player.CharacterAdded:Connect(function(c)
 	setupJump(c)
 	if ghostBtn:GetAttribute("Active") then toggleGhost() end
 end)
+
+-- Pastikan panel mulai terbuka
+setPanelOpen(true)
+
+print("[SKIZOO] Tools UI Rev 29 loaded successfully!")
