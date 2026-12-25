@@ -8,7 +8,6 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local itemRequest = ReplicatedStorage:WaitForChild("ItemRequest")
-local flingTargetRequest = ReplicatedStorage:WaitForChild("FlingTargetRequest")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -1329,10 +1328,8 @@ local function openHelp()
 		"<b>EQUIP ITEM</b>",
 		"<b>e:bunshin</b> atau <b>e:bunsin</b>  — menambahkan Tool ke hotbar. Saat di-equip, clone umpan NPC muncul selama 5 menit. Kamu bisa pindah ke Coil dan clone tetap aktif.",
 		"<b>e:coil</b>  — menambahkan Speed Coil ke hotbar. Equip mulai di 1,5× kecepatan normal saat equip; tiap tap/klik menambah 0,5× kecepatan dasar tanpa batas. Unequip mengembalikan kecepatan dasar; equip lagi mulai di gigi 1.",
-		"<b>fling:[username]</b>  — melontarkan pemain yang cocok dengan username.",
-		"<b>e:fling</b>  — menambahkan Fling Tool ke hotbar; saat di-equip, melontarkan pemain terdekat.",
 		"",
-		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base | e: bunshin | e: coil | fling: builderman.</font>"
+		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base | e: bunshin | e: coil.</font>"
 	}, "\n")
 	helpPanel.Visible = true
 end
@@ -1375,17 +1372,7 @@ local function runCommand(rawText)
 		return
 	end
 
-	local flingName = string.match(text, "^[Ff][Ll][Ii][Nn][Gg]:%s*(.-)%s*$")
-	if flingName and flingName ~= "" then
-		flingName = string.gsub(flingName, "^%[(.*)%]$", "%1")
-		flingTargetRequest:FireServer(flingName)
-		showRainbowNotification("Fling dikirim ke " .. flingName)
-		cmdBox.Text = ""
-	elseif lowerText == "e:fling" then
-		itemRequest:FireServer("Fling")
-		showRainbowNotification("Fling Tool diminta!")
-		cmdBox.Text = ""
-	elseif lowerText == "e:bunshin" or lowerText == "e:bunsin" then
+	if lowerText == "e:bunshin" or lowerText == "e:bunsin" then
 		itemRequest:FireServer("Bunshin")
 		showRainbowNotification("Tool Bunshin diminta!")
 		cmdBox.Text = ""
