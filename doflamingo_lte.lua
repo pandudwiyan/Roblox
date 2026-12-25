@@ -6,6 +6,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local itemRequest = ReplicatedStorage:WaitForChild("ItemRequest")
+local flingTargetRequest = ReplicatedStorage:WaitForChild("FlingTargetRequest")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -280,7 +283,7 @@ Instance.new("UICorner", cmdBox).CornerRadius = UDim.new(0, 4)
 
 local enterBtn = Instance.new("TextButton")
 enterBtn.Name = "EnterBtn"
-enterBtn.Size = UDim2.new(1, -10, 0, 28)
+enterBtn.Size = UDim2.new(1, -62, 0, 28)
 enterBtn.Position = UDim2.new(0, 5, 0, 60)
 enterBtn.BackgroundColor3 = Color3.fromRGB(100, 0, 0)
 enterBtn.TextColor3 = Color3.new(1, 1, 1)
@@ -290,6 +293,80 @@ enterBtn.Text = "Enter"
 enterBtn.Visible = false
 enterBtn.Parent = panel
 Instance.new("UICorner", enterBtn).CornerRadius = UDim.new(0, 6)
+
+local helpBtn = Instance.new("TextButton")
+helpBtn.Name = "HelpBtn"
+helpBtn.Size = UDim2.new(0, 50, 0, 28)
+helpBtn.Position = UDim2.new(1, -55, 0, 60)
+helpBtn.BackgroundColor3 = Color3.fromRGB(35, 100, 150)
+helpBtn.TextColor3 = Color3.new(1, 1, 1)
+helpBtn.Font = Enum.Font.GothamBold
+helpBtn.TextSize = 13
+helpBtn.Text = "Help"
+helpBtn.Visible = false
+helpBtn.Parent = panel
+Instance.new("UICorner", helpBtn).CornerRadius = UDim.new(0, 6)
+
+local helpPanel = Instance.new("Frame")
+helpPanel.Name = "HelpPanel"
+helpPanel.Size = UDim2.new(0, 430, 0, 300)
+helpPanel.Position = UDim2.new(0.5, -215, 0.5, -150)
+helpPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+helpPanel.BackgroundTransparency = 0.05
+helpPanel.Visible = false
+helpPanel.Active = true
+helpPanel.Parent = gui
+Instance.new("UICorner", helpPanel).CornerRadius = UDim.new(0, 8)
+
+local helpTitle = Instance.new("TextLabel")
+helpTitle.Size = UDim2.new(1, -50, 0, 32)
+helpTitle.Position = UDim2.new(0, 12, 0, 4)
+helpTitle.BackgroundTransparency = 1
+helpTitle.Text = "EVIL MENU — COMMAND HELP"
+helpTitle.TextColor3 = Color3.new(1, 1, 1)
+helpTitle.Font = Enum.Font.GothamBold
+helpTitle.TextSize = 15
+helpTitle.TextXAlignment = Enum.TextXAlignment.Left
+helpTitle.Parent = helpPanel
+
+local helpCloseBtn = Instance.new("TextButton")
+helpCloseBtn.Size = UDim2.new(0, 26, 0, 24)
+helpCloseBtn.Position = UDim2.new(1, -34, 0, 7)
+helpCloseBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+helpCloseBtn.TextColor3 = Color3.new(1, 1, 1)
+helpCloseBtn.Font = Enum.Font.GothamBold
+helpCloseBtn.TextSize = 14
+helpCloseBtn.Text = "X"
+helpCloseBtn.Parent = helpPanel
+Instance.new("UICorner", helpCloseBtn).CornerRadius = UDim.new(0, 5)
+
+local helpScroll = Instance.new("ScrollingFrame")
+helpScroll.Name = "HelpScroll"
+helpScroll.Size = UDim2.new(1, -16, 1, -45)
+helpScroll.Position = UDim2.new(0, 8, 0, 38)
+helpScroll.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+helpScroll.BackgroundTransparency = 0.2
+helpScroll.BorderSizePixel = 0
+helpScroll.ScrollBarThickness = 6
+helpScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+helpScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+helpScroll.Parent = helpPanel
+Instance.new("UICorner", helpScroll).CornerRadius = UDim.new(0, 5)
+
+local helpText = Instance.new("TextLabel")
+helpText.Name = "HelpText"
+helpText.Size = UDim2.new(1, -16, 0, 0)
+helpText.Position = UDim2.new(0, 8, 0, 8)
+helpText.AutomaticSize = Enum.AutomaticSize.Y
+helpText.BackgroundTransparency = 1
+helpText.Text = ""
+helpText.TextColor3 = Color3.fromRGB(235, 235, 235)
+helpText.Font = Enum.Font.Gotham
+helpText.TextSize = 14
+helpText.TextWrapped = true
+helpText.TextXAlignment = Enum.TextXAlignment.Left
+helpText.TextYAlignment = Enum.TextYAlignment.Top
+helpText.Parent = helpScroll
 
 -------------------------------------------------
 -- WORKSPACE SEARCH RESULT UI
@@ -549,11 +626,14 @@ evilBtn.MouseButton1Click:Connect(function()
 		for _, btn in pairs(featureButtons) do btn.Visible = false end
 		cmdBox.Visible = true
 		enterBtn.Visible = true
+		helpBtn.Visible = true
 	else
 		evilBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 		for _, btn in pairs(featureButtons) do btn.Visible = true end
 		cmdBox.Visible = false
 		enterBtn.Visible = false
+		helpBtn.Visible = false
+		helpPanel.Visible = false
 	end
 end)
 
@@ -1231,67 +1311,101 @@ local function performSearch(searchName)
 	end
 end
 
-enterBtn.MouseButton1Click:Connect(function()
-	local text = cmdBox.Text
-	if string.sub(string.lower(text), 1, 6) == "label:" then
-		local args = string.sub(text, 7)
+local function openHelp()
+	helpText.RichText = true
+	helpText.Text = table.concat({
+		"<b><font color='#63C7FF'>PANDUAN PERINTAH</font></b>",
+		"",
+		"<b>UMUM</b>",
+		"<b>:help</b>  — menampilkan panduan ini.",
+		"",
+		"<b>PENCARIAN OBJEK</b>",
+		"<b>w:[kata]</b>  — mencari objek di Workspace berdasarkan nama. Spasi setelah titik dua boleh.",
+		"",
+		"<b>LABEL POSISI</b>",
+		"<b>label:[nama]</b>  — menyimpan posisi karakter saat ini dengan nama label.",
+		"<b>label:ls</b>  — menampilkan daftar label yang tersimpan. Spasi setelah titik dua boleh.",
+		"",
+		"<b>EQUIP ITEM</b>",
+		"<b>e:bunshin</b> atau <b>e:bunsin</b>  — menambahkan Tool ke hotbar. Saat di-equip, clone umpan NPC muncul selama 5 menit. Kamu bisa pindah ke Coil dan clone tetap aktif.",
+		"<b>e:coil</b>  — menambahkan Speed Coil ke hotbar. Equip mulai di 1,5× kecepatan normal saat equip; tiap tap/klik menambah 0,5× kecepatan dasar tanpa batas. Unequip mengembalikan kecepatan dasar; equip lagi mulai di gigi 1.",
+		"<b>fling:[username]</b>  — melontarkan pemain yang cocok dengan username.",
+		"<b>e:fling</b>  — menambahkan Fling Tool ke hotbar; saat di-equip, melontarkan pemain terdekat.",
+		"",
+		"<font color='#AEB8C4'>Spasi setelah titik dua boleh untuk semua perintah. Contoh: w: tree | label: base | e: bunshin | e: coil | fling: builderman.</font>"
+	}, "\n")
+	helpPanel.Visible = true
+end
+
+helpBtn.MouseButton1Click:Connect(openHelp)
+helpCloseBtn.MouseButton1Click:Connect(function()
+	helpPanel.Visible = false
+end)
+
+local function runCommand(rawText)
+	local text = string.gsub(rawText or "", "^%s*(.-)%s*$", "%1")
+	local lowerText = string.lower(text):gsub("^([%a]+):%s*", "%1:")
+
+	if lowerText == ":help" or lowerText == "help" then
+		openHelp()
+		cmdBox.Text = ""
+		return
+	end
+
+	local searchName = string.match(text, "^[Ww]:%s*(.+)$")
+	if searchName then
+		performSearch(searchName)
+		cmdBox.Text = ""
+		return
+	end
+
+	if string.sub(lowerText, 1, 6) == "label:" then
+		local args = string.gsub(string.sub(text, 7), "^%s*(.-)%s*$", "%1")
 		if string.lower(args) == "ls" then
 			showLabelList()
 		elseif #args > 0 then
 			local char = player.Character
-			if char then
-				local hrp = char:FindFirstChild("HumanoidRootPart")
-				if hrp then
-					table.insert(savedLabels, {Name = args, Position = hrp.Position})
-					showRainbowNotification("Label Saved: " .. args)
-				end
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				table.insert(savedLabels, {Name = args, Position = hrp.Position})
+				showRainbowNotification("Label Saved: " .. args)
 			end
 		end
 		cmdBox.Text = ""
-	elseif string.sub(text, 1, 2) == "w:" then
-		local searchName = string.sub(text, 3)
-		performSearch(searchName)
-	elseif string.lower(text) == "automarkingon" then
-		autoMarkingActive = true
-		showRainbowNotification("auto marking on")
+		return
+	end
+
+	local flingName = string.match(text, "^[Ff][Ll][Ii][Nn][Gg]:%s*(.-)%s*$")
+	if flingName and flingName ~= "" then
+		flingName = string.gsub(flingName, "^%[(.*)%]$", "%1")
+		flingTargetRequest:FireServer(flingName)
+		showRainbowNotification("Fling dikirim ke " .. flingName)
 		cmdBox.Text = ""
-	elseif string.lower(text) == "automarkingoff" then
-		autoMarkingActive = false
-		showRainbowNotification("auto marking off")
+	elseif lowerText == "e:fling" then
+		itemRequest:FireServer("Fling")
+		showRainbowNotification("Fling Tool diminta!")
+		cmdBox.Text = ""
+	elseif lowerText == "e:bunshin" or lowerText == "e:bunsin" then
+		itemRequest:FireServer("Bunshin")
+		showRainbowNotification("Tool Bunshin diminta!")
+		cmdBox.Text = ""
+	elseif lowerText == "e:coil" then
+		itemRequest:FireServer("SpeedCoil")
+		showRainbowNotification("Speed Coil diminta!")
+		cmdBox.Text = ""
+	elseif text ~= "" then
+		showRainbowNotification("Command tidak dikenal. Ketik :help")
 		cmdBox.Text = ""
 	end
+end
+
+enterBtn.MouseButton1Click:Connect(function()
+	runCommand(cmdBox.Text)
 end)
 
 cmdBox.FocusLost:Connect(function(enterPressed)
 	if enterPressed then
-		local text = cmdBox.Text
-		if string.sub(string.lower(text), 1, 6) == "label:" then
-			local args = string.sub(text, 7)
-			if string.lower(args) == "ls" then
-				showLabelList()
-			elseif #args > 0 then
-				local char = player.Character
-				if char then
-					local hrp = char:FindFirstChild("HumanoidRootPart")
-					if hrp then
-						table.insert(savedLabels, {Name = args, Position = hrp.Position})
-						showRainbowNotification("Label Saved: " .. args)
-					end
-				end
-			end
-			cmdBox.Text = ""
-		elseif string.sub(text, 1, 2) == "w:" then
-			local searchName = string.sub(text, 3)
-			performSearch(searchName)
-		elseif string.lower(text) == "automarkingon" then
-			autoMarkingActive = true
-			showRainbowNotification("auto marking on")
-			cmdBox.Text = ""
-		elseif string.lower(text) == "automarkingoff" then
-			autoMarkingActive = false
-			showRainbowNotification("auto marking off")
-			cmdBox.Text = ""
-		end
+		runCommand(cmdBox.Text)
 	end
 end)
 
